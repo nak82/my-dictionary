@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Урок английского — YouTube тренажёр (Вер. 0.6)</title>
+  <title>Урок английского — YouTube тренажёр (Вер. 0.7)</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -200,6 +200,7 @@
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
+      z-index: 1;
     }
 
     .player-box iframe,
@@ -361,6 +362,15 @@
     .ab-panel { display: flex; flex-direction: column; gap: 12px; }
     .ab-title { font-size: 15px; font-weight: 600; }
 
+    .list-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
     .ab-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -407,11 +417,12 @@
       border-radius: 10px;
     }
 
+    /* Отдельный композитный слой для плавающей панели */
     .floating-subs {
       position: fixed;
       bottom: 24px;
       left: 50%;
-      transform: translateX(-50%);
+      transform: translate3d(-50%, 0, 0);
       width: 720px;
       max-width: 95vw;
       min-width: 260px;
@@ -419,11 +430,12 @@
       resize: both;
       overflow: auto;
       background: rgba(15, 17, 21, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 14px;
       padding: 10px 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      z-index: 9999;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 2147483647;
+      will-change: transform, top, left;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -431,7 +443,7 @@
     }
 
     .floating-subs.hidden { display: none !important; }
-    .floating-subs.not-top { z-index: 5; }
+    .floating-subs.not-top { z-index: 2; }
 
     .floating-header {
       display: flex;
@@ -489,6 +501,7 @@
     .sentence-item:hover { border-color: var(--border); }
     .sentence-item.active { border-color: var(--accent); background: rgba(59, 130, 246, 0.14); }
     .sentence-item .ru-small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .sentence-item .ru-missing { color: var(--warn); font-style: italic; }
 
     .hotkeys-footer {
       display: grid;
@@ -541,7 +554,7 @@
       </div>
 
       <div class="sub-bar">
-        <span class="version-badge" id="versionBadge">Вер. 0.6</span>
+        <span class="version-badge" id="versionBadge">Вер. 0.7</span>
         <span id="statusMsg" class="status">
           Вставьте ссылку на видео и нажмите «Загрузить видео».
         </span>
@@ -569,6 +582,23 @@
         <label class="ctrl-pill">
           <input id="ruTtsEnabled" type="checkbox" />
           <span>Озвучка RU (очередь по таймингам)</span>
+        </label>
+
+        <label class="ctrl-pill">
+          <input id="duckOriginalWhenRu" type="checkbox" checked />
+          <span>Приглушать оригинал во время RU</span>
+        </label>
+
+        <label class="ctrl-pill">
+          <span>Громкость оригинала:</span>
+          <input id="origVolumeSlider" type="range" min="0" max="100" step="5" value="100" />
+          <span id="origVolumeVal">100%</span>
+        </label>
+
+        <label class="ctrl-pill">
+          <span>Громкость RU:</span>
+          <input id="ruVolumeSlider" type="range" min="0" max="100" step="5" value="100" />
+          <span id="ruVolumeVal">100%</span>
         </label>
 
         <label class="ctrl-pill">
@@ -713,7 +743,13 @@
     </div>
 
     <div class="card">
-      <div class="ab-title" style="margin-bottom: 10px;">Все предложения урока (нажмите, чтобы перейти)</div>
+      <div class="list-header-row">
+        <div class="ab-title" style="margin: 0;">Все предложения урока (нажмите, чтобы перейти)</div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span id="retranslateStatus" style="font-size: 12px; color: var(--muted);"></span>
+          <button id="retranslateMissingBtn" class="secondary small" type="button">↻ Доперевести пустые RU</button>
+        </div>
+      </div>
       <div id="transcriptList" class="transcript-list"></div>
     </div>
 
@@ -775,7 +811,7 @@
   </div>
 
   <script>
-    const VERSION = "Вер. 0.6";
+    const VERSION = "Вер. 0.7";
     const API_STORAGE_KEY = "yt_lesson_sub_api_url";
     const WORDS_STORAGE_KEY = "yt_lesson_words_knowledge_v1";
     const START_OFFSET_STORAGE_KEY = "yt_lesson_start_offset_v1";
@@ -814,6 +850,7 @@
     let pendingVideoId = null;
     let pollTimer = null;
     let selectedWordClean = null;
+    let activeSpeechCount = 0;
 
     let phraseSelectMode = false;
     let selectedTokenIndices = new Set();
@@ -841,6 +878,8 @@
     const sentenceCounter = document.getElementById("sentenceCounter");
     const timeReadout = document.getElementById("timeReadout");
     const transcriptList = document.getElementById("transcriptList");
+    const retranslateMissingBtn = document.getElementById("retranslateMissingBtn");
+    const retranslateStatus = document.getElementById("retranslateStatus");
 
     const wordCard = document.getElementById("wordCard");
     const wordCardEn = document.getElementById("wordCardEn");
@@ -856,6 +895,11 @@
     const segEndInput = document.getElementById("segEnd");
 
     const ruTtsEnabled = document.getElementById("ruTtsEnabled");
+    const duckOriginalWhenRu = document.getElementById("duckOriginalWhenRu");
+    const origVolumeSlider = document.getElementById("origVolumeSlider");
+    const origVolumeVal = document.getElementById("origVolumeVal");
+    const ruVolumeSlider = document.getElementById("ruVolumeSlider");
+    const ruVolumeVal = document.getElementById("ruVolumeVal");
     const ruTtsRate = document.getElementById("ruTtsRate");
     const ruTtsRateVal = document.getElementById("ruTtsRateVal");
 
@@ -926,24 +970,112 @@
       saveOffsets();
     });
 
+    function applyOriginalVolume() {
+      const baseVol = parseInt(origVolumeSlider.value, 10);
+      origVolumeVal.textContent = `${baseVol}%`;
+      if (!ytPlayer || typeof ytPlayer.setVolume !== "function") return;
+      const effectiveVol =
+        ruTtsEnabled.checked && duckOriginalWhenRu.checked && activeSpeechCount > 0
+          ? Math.round(baseVol * 0.2)
+          : baseVol;
+      if (effectiveVol <= 0) {
+        if (typeof ytPlayer.mute === "function") ytPlayer.mute();
+        ytPlayer.setVolume(0);
+      } else {
+        if (typeof ytPlayer.unMute === "function") ytPlayer.unMute();
+        ytPlayer.setVolume(effectiveVol);
+      }
+    }
+
+    origVolumeSlider.addEventListener("input", applyOriginalVolume);
+    duckOriginalWhenRu.addEventListener("change", applyOriginalVolume);
+
+    ruVolumeSlider.addEventListener("input", () => {
+      ruVolumeVal.textContent = `${parseInt(ruVolumeSlider.value, 10)}%`;
+    });
+
     ruTtsRate.addEventListener("input", () => {
       ruTtsRateVal.textContent = `${parseFloat(ruTtsRate.value).toFixed(1)}x`;
     });
 
-    // Озвучка русского перевода в очереди по таймингам
+    async function translateText(text, sl = "en", tl = "ru") {
+      if (!text || !text.trim()) return "";
+      try {
+        const u = new URL("https://translate.googleapis.com/translate_a/single");
+        u.searchParams.set("client", "gtx");
+        u.searchParams.set("sl", sl);
+        u.searchParams.set("tl", tl);
+        u.searchParams.set("dt", "t");
+        u.searchParams.set("q", text.trim());
+        const res = await fetch(u.toString());
+        if (!res.ok) return "";
+        const data = await res.json();
+        if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
+        return data[0].map((chunk) => (Array.isArray(chunk) ? chunk[0] : "")).join("").trim();
+      } catch (_) {
+        return "";
+      }
+    }
+
+    // Доперевести только те предложения, у которых пустой русский перевод
+    retranslateMissingBtn.addEventListener("click", async () => {
+      const missingIndices = sentences
+        .map((s, idx) => (!s.ru || !s.ru.trim() ? idx : -1))
+        .filter((idx) => idx !== -1);
+
+      if (!missingIndices.length) {
+        retranslateStatus.textContent = "Все переводы уже на месте.";
+        return;
+      }
+
+      retranslateMissingBtn.disabled = true;
+      retranslateStatus.textContent = `Перевожу ${missingIndices.length} фраз…`;
+
+      let done = 0;
+      for (const idx of missingIndices) {
+        const tr = await translateText(sentences[idx].en, "en", "ru");
+        if (tr) sentences[idx].ru = tr;
+        done++;
+        if (done % 3 === 0 || done === missingIndices.length) {
+          retranslateStatus.textContent = `Готово ${done} из ${missingIndices.length}`;
+          renderTranscriptList();
+          if (idx === activeSentenceIndex) {
+            showSentenceOnScreen(idx, false);
+          }
+        }
+      }
+
+      retranslateMissingBtn.disabled = false;
+      retranslateStatus.textContent = "Перевод завершён.";
+    });
+
+    // Озвучка русского перевода в очереди по таймингам с регулировкой громкости
     function enqueueRussianSpeech(ruText) {
       if (!ruTtsEnabled.checked || !ruText || !ruText.trim()) return;
       if (!("speechSynthesis" in window)) return;
       const utter = new SpeechSynthesisUtterance(ruText.trim());
       utter.lang = "ru-RU";
       utter.rate = parseFloat(ruTtsRate.value) || 1.1;
+      utter.volume = Math.max(0, Math.min(1, (parseInt(ruVolumeSlider.value, 10) || 100) / 100));
+
+      utter.onstart = () => {
+        activeSpeechCount++;
+        applyOriginalVolume();
+      };
+      utter.onend = utter.onerror = () => {
+        activeSpeechCount = Math.max(0, activeSpeechCount - 1);
+        applyOriginalVolume();
+      };
+
       window.speechSynthesis.speak(utter);
     }
 
     ruTtsEnabled.addEventListener("change", () => {
       if (!ruTtsEnabled.checked && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
+        activeSpeechCount = 0;
       }
+      applyOriginalVolume();
     });
 
     saveApiBtn.addEventListener("click", () => {
@@ -1017,7 +1149,7 @@
       const onDown = (clientX, clientY) => {
         dragging = true;
         const rect = el.getBoundingClientRect();
-        el.style.transform = "none";
+        el.style.transform = "translate3d(0, 0, 0)";
         el.style.bottom = "auto";
         el.style.left = rect.left + "px";
         el.style.top = rect.top + "px";
@@ -1057,25 +1189,6 @@
       return (rawToken || "").toLowerCase().replace(/^[^a-zA-Zа-яА-Я'-]+|[^a-zA-Zа-яА-Я'-]+$/g, "");
     }
 
-    async function translateText(text, sl = "en", tl = "ru") {
-      if (!text || !text.trim()) return "";
-      try {
-        const u = new URL("https://translate.googleapis.com/translate_a/single");
-        u.searchParams.set("client", "gtx");
-        u.searchParams.set("sl", sl);
-        u.searchParams.set("tl", tl);
-        u.searchParams.set("dt", "t");
-        u.searchParams.set("q", text.trim());
-        const res = await fetch(u.toString());
-        if (!res.ok) return "";
-        const data = await res.json();
-        if (!Array.isArray(data) || !Array.isArray(data[0])) return "";
-        return data[0].map((chunk) => (Array.isArray(chunk) ? chunk[0] : "")).join("").trim();
-      } catch (_) {
-        return "";
-      }
-    }
-
     async function openTranslationCard(displayText, lookupKey) {
       if (!lookupKey) return;
       if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
@@ -1089,7 +1202,6 @@
       wordCardRu.textContent = tr ? ` — ${tr}` : " — перевод не найден";
     }
 
-    // Расширение выделения текста до полных слов, если выделение начато с середины слова
     function expandRangeToFullWords(range) {
       if (!range || range.collapsed) return null;
       const container = subEn;
@@ -1099,9 +1211,6 @@
       startRange.setStart(container, 0);
       const beforeStartText = startRange.toString();
 
-      const fullRange = range.cloneRange();
-      fullRange.setEnd(container, container.childNodes.length);
-      const selectedAndAfterText = fullRange.toString();
       const totalText = container.textContent || "";
       const selLen = range.toString().length;
       const startOffset = beforeStartText.length;
@@ -1120,7 +1229,6 @@
       const phrase = totalText.slice(wordStart, wordEnd).replace(/\s+/g, " ").trim();
       if (!phrase) return null;
 
-      // Попробуем выделить полные слова визуально в DOM
       let currentPos = 0;
       const newRange = document.createRange();
       let foundStart = false;
@@ -1302,9 +1410,10 @@
       sentences.forEach((item, idx) => {
         const div = document.createElement("div");
         div.className = "sentence-item" + (idx === activeSentenceIndex ? " active" : "");
+        const hasRu = Boolean(item.ru && item.ru.trim());
         div.innerHTML = `
           <div><strong>[${item.start.toFixed(1)}s – ${item.end.toFixed(1)}s]</strong> ${item.en}</div>
-          <div class="ru-small">${item.ru || ""}</div>
+          <div class="ru-small ${hasRu ? "" : "ru-missing"}">${hasRu ? item.ru : "Перевод не подтянулся — нажмите «Доперевести пустые RU»"}</div>
         `;
         div.addEventListener("click", () => {
           segmentMode = false;
@@ -1317,11 +1426,13 @@
       });
     }
 
-    function showSentenceOnScreen(idx) {
+    function showSentenceOnScreen(idx, resetPhraseSel = true) {
       const item = sentences[idx];
       if (!item) return;
-      selectedTokenIndices.clear();
-      updatePhraseToolbar();
+      if (resetPhraseSel) {
+        selectedTokenIndices.clear();
+        updatePhraseToolbar();
+      }
       renderInteractiveSentence(item.en);
       subRu.textContent = item.ru || "";
       floatingEn.textContent = item.en;
@@ -1379,6 +1490,7 @@
 
       if (ytPlayer && typeof ytPlayer.loadVideoById === "function") {
         ytPlayer.loadVideoById(videoId);
+        applyOriginalVolume();
       } else {
         ytPlayer = new YT.Player("player", {
           videoId,
@@ -1393,6 +1505,7 @@
               if (iframe) {
                 iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
               }
+              applyOriginalVolume();
               startPolling();
             }
           }
