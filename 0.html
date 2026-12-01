@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Урок английского — YouTube тренажёр (Вер. 0.4)</title>
+  <title>Урок английского — YouTube тренажёр (Вер. 0.5)</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -42,6 +42,27 @@
       gap: 16px;
     }
 
+    /* Полноэкранный режим контейнера тренажёра */
+    .app:fullscreen {
+      max-width: 100%;
+      width: 100vw;
+      height: 100vh;
+      padding: 10px;
+      background: #000;
+      overflow-y: auto;
+    }
+
+    .app:fullscreen .player-card {
+      padding: 0;
+      border: none;
+      background: #000;
+    }
+
+    .app:fullscreen .player-box {
+      max-height: 88vh;
+      margin: 0 auto;
+    }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -53,11 +74,17 @@
       margin: 0 0 12px;
       font-size: 20px;
       font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
     .url-row {
       display: flex;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     input[type="text"],
@@ -75,11 +102,12 @@
 
     input[type="text"] {
       flex: 1;
+      min-width: 220px;
     }
 
     textarea {
       width: 100%;
-      min-height: 90px;
+      min-height: 85px;
       resize: vertical;
     }
 
@@ -97,7 +125,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, transform 0.05s ease;
     }
 
     button:hover {
@@ -112,6 +140,12 @@
 
     button.secondary:hover {
       background: #282f3d;
+    }
+
+    button.active-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
     }
 
     button.small {
@@ -161,7 +195,7 @@
     .api-config input {
       font-size: 12px;
       padding: 7px 10px;
-      min-width: 260px;
+      min-width: 240px;
     }
 
     .player-box {
@@ -192,6 +226,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
       font-size: 12px;
       color: var(--muted);
     }
@@ -202,6 +238,7 @@
       color: #fff;
       min-height: 38px;
       line-height: 1.6;
+      user-select: text;
     }
 
     .word-btn {
@@ -220,6 +257,11 @@
       background: rgba(59, 130, 246, 0.22);
     }
 
+    .word-btn.selected-phrase {
+      background: rgba(59, 130, 246, 0.45) !important;
+      outline: 1px solid #60a5fa;
+    }
+
     .word-btn.lvl-unknown {
       border-bottom-color: var(--unknown);
       background: rgba(239, 68, 68, 0.14);
@@ -233,6 +275,13 @@
     .word-btn.lvl-known {
       border-bottom-color: var(--known);
       background: rgba(34, 197, 94, 0.12);
+    }
+
+    .phrase-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
 
     .word-card {
@@ -298,7 +347,7 @@
     .toggles {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 14px;
       align-items: center;
     }
 
@@ -318,9 +367,28 @@
       cursor: pointer;
     }
 
+    .offset-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .offset-box input {
+      width: 68px;
+      padding: 4px 6px;
+      text-align: center;
+      font-size: 13px;
+    }
+
     .nav-btns {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .ab-panel {
@@ -374,6 +442,85 @@
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
+    }
+
+    /* Настройки плавающего блока субтитров */
+    .overlay-controls-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .ctrl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+
+    /* Плавающий перетаскиваемый и масштабируемый блок субтитров */
+    .floating-subs {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      max-width: 94vw;
+      min-width: 240px;
+      min-height: 75px;
+      resize: both;
+      overflow: auto;
+      background: rgba(15, 17, 21, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      backdrop-filter: blur(4px);
+    }
+
+    .floating-subs.hidden {
+      display: none !important;
+    }
+
+    .floating-subs.not-top {
+      z-index: 5;
+    }
+
+    .floating-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: move;
+      user-select: none;
+      font-size: 11px;
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 4px;
+    }
+
+    .floating-en {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      line-height: 1.35;
+    }
+
+    .floating-ru {
+      font-size: 15px;
+      color: #e2e8f0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      line-height: 1.35;
     }
 
     .transcript-list {
@@ -450,9 +597,12 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="appRoot">
     <div class="card">
-      <h1>Английский видео-тренажёр</h1>
+      <h1>
+        <span>Английский видео-тренажёр</span>
+        <button id="fullscreenAppBtn" class="secondary small" type="button">⛶ Весь экран тренажёра</button>
+      </h1>
       <div class="url-row">
         <input
           id="urlInput"
@@ -463,35 +613,66 @@
       </div>
 
       <div class="sub-bar">
-        <span class="version-badge" id="versionBadge">Вер. 0.4</span>
+        <span class="version-badge" id="versionBadge">Вер. 0.5</span>
         <span id="statusMsg" class="status">
           Вставьте ссылку на видео и нажмите «Загрузить видео».
         </span>
       </div>
 
       <div class="api-config">
-        <span style="font-size: 12px; color: var(--muted);">URL Worker субтитров:</span>
+        <span style="font-size: 12px; color: var(--muted);">URL сервера субтитров:</span>
         <input
           id="subApiInput"
           type="text"
-          placeholder="https://silent-dew-820c.nak82.workers.dev"
+          placeholder="http://127.0.0.1:5000"
         />
         <button id="saveApiBtn" class="secondary small" type="button">Сохранить URL</button>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card player-card">
       <div class="player-box">
         <div id="player"></div>
+      </div>
+    </div>
+
+    <!-- Настройки плавающего оверлея субтитров -->
+    <div class="card">
+      <div class="ab-title" style="margin-bottom: 10px;">Плавающий блок субтитров (можно перетаскивать и тянуть за уголок)</div>
+      <div class="overlay-controls-grid">
+        <button id="toggleFloatBtn" class="small" type="button">Скрыть плавающий блок</button>
+        <button id="toggleTopBtn" class="secondary small active-btn" type="button">Поверх всех: ВКЛ</button>
+
+        <label class="ctrl-pill">
+          <span>Цвет фона:</span>
+          <input id="floatBgColor" type="color" value="#0f1115" />
+        </label>
+
+        <label class="ctrl-pill">
+          <span>Прозрачность:</span>
+          <input id="floatOpacity" type="range" min="0" max="1" step="0.05" value="0.82" />
+          <span id="floatOpacityVal">82%</span>
+        </label>
+
+        <label class="ctrl-pill">
+          <span>Размер шрифта:</span>
+          <input id="floatFontSize" type="range" min="14" max="34" step="1" value="20" />
+          <span id="floatFontSizeVal">20px</span>
+        </label>
       </div>
     </div>
 
     <div class="card subs-box">
       <div class="sub-meta">
         <span id="sentenceCounter">Предложение: —</span>
+        <div class="phrase-toolbar">
+          <button id="phraseSelectModeBtn" class="secondary small" type="button">Выбрать фразу из слов: ВЫКЛ</button>
+          <button id="translateSelectedWordsBtn" class="small" type="button" style="display:none;">Перевести выбранные слова</button>
+          <button id="clearSelectedWordsBtn" class="secondary small" type="button" style="display:none;">Сброс</button>
+        </div>
         <span id="timeReadout">Время: 0.0s</span>
       </div>
-      <div id="subEn" class="sub-en">Ожидание запуска видео…</div>
+      <div id="subEn" class="sub-en" title="Нажмите на слово или выделите несколько слов мышкой для перевода">Ожидание запуска видео…</div>
       <div id="subRu" class="sub-ru"></div>
 
       <div id="wordCard" class="word-card">
@@ -521,6 +702,13 @@
             <input id="repeatSentence" type="checkbox" />
             <span>Повторять предложение сначала</span>
           </label>
+
+          <div class="offset-box" title="Отрицательное значение (например -0.2) остановит раньше, положительное — позже">
+            <span>Сдвиг паузы (сек):</span>
+            <button id="offsetMinus" class="secondary small" type="button">-0.1</button>
+            <input id="endOffsetInput" type="number" step="0.1" value="-0.2" />
+            <button id="offsetPlus" class="secondary small" type="button">+0.1</button>
+          </div>
         </div>
 
         <div class="nav-btns">
@@ -569,13 +757,9 @@
       </div>
     </div>
 
-    <!-- Запасной быстрый авто-генератор предложений из скопированного текста (если Worker не смог скачать титры) -->
     <div class="card">
       <div class="ab-title" style="margin-bottom: 6px;">Быстрый разбор текста в предложения + автоперевод (запасной режим)</div>
-      <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">
-        Если YouTube заблокировал скачивание титров на сервере, вставьте сюда скопированный английский текст/транскрипт — сайт сам разобьёт его на предложения, расставит примерные тайминги и переведёт на русский.
-      </div>
-      <textarea id="rawTextInput" placeholder="Вставьте английский текст сюда..."></textarea>
+      <textarea id="rawTextInput" placeholder="Вставьте английский текст сюда, если сервер субтитров недоступен..."></textarea>
       <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <button id="buildFromTextBtn" type="button">Собрать предложения и перевести</button>
         <span id="textBuildStatus" style="font-size: 12px; color: var(--muted);"></span>
@@ -588,39 +772,50 @@
     </div>
 
     <div class="card">
-      <div class="ab-title" style="margin-bottom: 10px;">Горячие клавиши (напоминалка по блокам)</div>
-      <div class="hotkeys-footer">
+      <div class="ab-title" style="margin-bottom: 10px;">Блокнот урока и горячие клавиши</div>
+      <textarea id="lessonNotes" placeholder="Ваши заметки, новые фразы или шпаргалка к уроку (сохраняется автоматически)…"></textarea>
+      <div class="hotkeys-footer" style="margin-top: 12px;">
         <div class="hk-block">
-          <h3>Блок «Загрузка видео»</h3>
+          <h3>Видео и предложения</h3>
           <ul>
-            <li><kbd>Enter</kbd> в поле ссылки — загрузить видео</li>
+            <li><kbd>Space</kbd> — пауза / пуск</li>
+            <li><kbd>←</kbd> / <kbd>→</kbd> — пред. / след. фраза</li>
+            <li><kbd>R</kbd> — повторить текущую фразу</li>
           </ul>
         </div>
         <div class="hk-block">
-          <h3>Блок «Предложения и слова»</h3>
+          <h3>Засечки A–B и перевод</h3>
           <ul>
-            <li><kbd>Space</kbd> — пауза / воспроизведение</li>
-            <li><kbd>←</kbd> / <kbd>→</kbd> — предыдущее / следующее предложение</li>
-            <li><kbd>R</kbd> — повторить текущее предложение сначала</li>
-            <li>Клик по слову — перевод и оценка знания</li>
-          </ul>
-        </div>
-        <div class="hk-block">
-          <h3>Блок «Точные засечки A–B»</h3>
-          <ul>
-            <li><kbd>A</kbd> — задать начало A с текущего времени</li>
-            <li><kbd>B</kbd> — задать конец B с текущего времени</li>
-            <li><kbd>G</kbd> — прослушать фрагмент A–B</li>
+            <li><kbd>A</kbd> / <kbd>B</kbd> — начало и конец фрагмента</li>
+            <li><kbd>G</kbd> — прослушать A–B</li>
+            <li>Клик или выделение слов — перевод</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Плавающий независимый блок субтитров -->
+  <div id="floatingSubs" class="floating-subs">
+    <div id="floatingDragHandle" class="floating-header">
+      <span>⠿ Субтитры (тяните за заголовок, размер — за угол)</span>
+      <div style="display:flex; gap:6px;">
+        <button id="floatPrevBtn" class="secondary small" type="button" style="padding:2px 6px;">←</button>
+        <button id="floatRepeatBtn" class="secondary small" type="button" style="padding:2px 6px;">↻</button>
+        <button id="floatNextBtn" class="secondary small" type="button" style="padding:2px 6px;">→</button>
+        <button id="floatHideInnerBtn" class="secondary small" type="button" style="padding:2px 6px;">✕</button>
+      </div>
+    </div>
+    <div id="floatingEn" class="floating-en">Ожидание субтитров…</div>
+    <div id="floatingRu" class="floating-ru"></div>
+  </div>
+
   <script>
-    const VERSION = "Вер. 0.4";
+    const VERSION = "Вер. 0.5";
     const API_STORAGE_KEY = "yt_lesson_sub_api_url";
     const WORDS_STORAGE_KEY = "yt_lesson_words_knowledge_v1";
+    const OFFSET_STORAGE_KEY = "yt_lesson_end_offset_v1";
+    const NOTES_STORAGE_KEY = "yt_lesson_notes_v1";
 
     const DEMO_SENTENCES = [
       {
@@ -653,6 +848,11 @@
     let pollTimer = null;
     let selectedWordClean = null;
 
+    // Режим выбора нескольких слов кликами
+    let phraseSelectMode = false;
+    let selectedTokenIndices = new Set();
+    let currentTokensList = [];
+
     let wordKnowledge = {};
     try {
       wordKnowledge = JSON.parse(localStorage.getItem(WORDS_STORAGE_KEY) || "{}");
@@ -664,6 +864,7 @@
       localStorage.setItem(WORDS_STORAGE_KEY, JSON.stringify(wordKnowledge));
     }
 
+    const appRoot = document.getElementById("appRoot");
     const urlInput = document.getElementById("urlInput");
     const startBtn = document.getElementById("startBtn");
     const statusMsg = document.getElementById("statusMsg");
@@ -681,19 +882,162 @@
 
     const pauseAtEndEl = document.getElementById("pauseAtEnd");
     const repeatSentenceEl = document.getElementById("repeatSentence");
+    const endOffsetInput = document.getElementById("endOffsetInput");
     const loopSegEl = document.getElementById("loopSeg");
     const segStartInput = document.getElementById("segStart");
     const segEndInput = document.getElementById("segEnd");
 
-    subApiInput.value = localStorage.getItem(API_STORAGE_KEY) || "https://silent-dew-820c.nak82.workers.dev";
+    const lessonNotes = document.getElementById("lessonNotes");
+
+    // Плавающий блок
+    const floatingSubs = document.getElementById("floatingSubs");
+    const floatingDragHandle = document.getElementById("floatingDragHandle");
+    const floatingEn = document.getElementById("floatingEn");
+    const floatingRu = document.getElementById("floatingRu");
+    const toggleFloatBtn = document.getElementById("toggleFloatBtn");
+    const toggleTopBtn = document.getElementById("toggleTopBtn");
+    const floatBgColor = document.getElementById("floatBgColor");
+    const floatOpacity = document.getElementById("floatOpacity");
+    const floatOpacityVal = document.getElementById("floatOpacityVal");
+    const floatFontSize = document.getElementById("floatFontSize");
+    const floatFontSizeVal = document.getElementById("floatFontSizeVal");
+
+    subApiInput.value = localStorage.getItem(API_STORAGE_KEY) || "http://127.0.0.1:5000";
+    endOffsetInput.value = localStorage.getItem(OFFSET_STORAGE_KEY) || "-0.2";
+    lessonNotes.value = localStorage.getItem(NOTES_STORAGE_KEY) || "";
+
+    lessonNotes.addEventListener("input", () => {
+      localStorage.setItem(NOTES_STORAGE_KEY, lessonNotes.value);
+    });
+
+    function saveOffset() {
+      const val = parseFloat(endOffsetInput.value);
+      if (!Number.isNaN(val)) {
+        localStorage.setItem(OFFSET_STORAGE_KEY, val.toFixed(1));
+      }
+    }
+
+    endOffsetInput.addEventListener("change", saveOffset);
+    document.getElementById("offsetMinus").addEventListener("click", () => {
+      const val = (parseFloat(endOffsetInput.value) || 0) - 0.1;
+      endOffsetInput.value = val.toFixed(1);
+      saveOffset();
+    });
+    document.getElementById("offsetPlus").addEventListener("click", () => {
+      const val = (parseFloat(endOffsetInput.value) || 0) + 0.1;
+      endOffsetInput.value = val.toFixed(1);
+      saveOffset();
+    });
 
     saveApiBtn.addEventListener("click", () => {
       const cleanUrl = subApiInput.value.trim().replace(/\/+$/, "");
       subApiInput.value = cleanUrl;
       localStorage.setItem(API_STORAGE_KEY, cleanUrl);
       statusMsg.className = "status ok";
-      statusMsg.textContent = cleanUrl ? `URL Worker сохранён: ${cleanUrl}` : "URL Worker очищен.";
+      statusMsg.textContent = cleanUrl ? `URL сервера сохранён: ${cleanUrl}` : "URL сервера очищен.";
     });
+
+    // Полноэкранный режим контейнера тренажёра (чтобы плавающий блок оставался поверх видео)
+    document.getElementById("fullscreenAppBtn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        appRoot.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Управление плавающим блоком субтитров
+    function updateFloatingStyle() {
+      const hex = floatBgColor.value || "#0f1115";
+      const alpha = parseFloat(floatOpacity.value);
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      floatingSubs.style.background = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      floatOpacityVal.textContent = `${Math.round(alpha * 100)}%`;
+
+      const fSize = parseInt(floatFontSize.value, 10) || 20;
+      floatingEn.style.fontSize = `${fSize}px`;
+      floatingRu.style.fontSize = `${Math.max(12, Math.round(fSize * 0.75))}px`;
+      floatFontSizeVal.textContent = `${fSize}px`;
+    }
+
+    floatBgColor.addEventListener("input", updateFloatingStyle);
+    floatOpacity.addEventListener("input", updateFloatingStyle);
+    floatFontSize.addEventListener("input", updateFloatingStyle);
+    updateFloatingStyle();
+
+    function setFloatingVisible(visible) {
+      if (visible) {
+        floatingSubs.classList.remove("hidden");
+        toggleFloatBtn.textContent = "Скрыть плавающий блок";
+      } else {
+        floatingSubs.classList.add("hidden");
+        toggleFloatBtn.textContent = "Показать плавающий блок";
+      }
+    }
+
+    toggleFloatBtn.addEventListener("click", () => {
+      setFloatingVisible(floatingSubs.classList.contains("hidden"));
+    });
+    document.getElementById("floatHideInnerBtn").addEventListener("click", () => {
+      setFloatingVisible(false);
+    });
+
+    toggleTopBtn.addEventListener("click", () => {
+      const isNotTop = floatingSubs.classList.toggle("not-top");
+      if (isNotTop) {
+        toggleTopBtn.classList.remove("active-btn");
+        toggleTopBtn.textContent = "Поверх всех: ВЫКЛ (видео в приоритете)";
+      } else {
+        toggleTopBtn.classList.add("active-btn");
+        toggleTopBtn.textContent = "Поверх всех: ВКЛ";
+      }
+    });
+
+    // Перетаскивание плавающего блока мышкой и касанием
+    (function enableDrag(el, handle) {
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      const onDown = (clientX, clientY) => {
+        dragging = true;
+        const rect = el.getBoundingClientRect();
+        el.style.transform = "none";
+        el.style.bottom = "auto";
+        el.style.left = rect.left + "px";
+        el.style.top = rect.top + "px";
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        el.style.left = Math.max(0, origLeft + (clientX - startX)) + "px";
+        el.style.top = Math.max(0, origTop + (clientY - startY)) + "px";
+      };
+
+      handle.addEventListener("mousedown", (e) => {
+        if (e.target.tagName.toLowerCase() === "button") return;
+        onDown(e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener("mouseup", () => { dragging = false; });
+
+      handle.addEventListener("touchstart", (e) => {
+        if (e.target.tagName.toLowerCase() === "button") return;
+        const t = e.touches[0];
+        onDown(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener("touchmove", (e) => {
+        if (!dragging) return;
+        const t = e.touches[0];
+        onMove(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener("touchend", () => { dragging = false; });
+    })(floatingSubs, floatingDragHandle);
 
     function normalizeWordKey(rawToken) {
       return (rawToken || "").toLowerCase().replace(/^[^a-zA-Zа-яА-Я'-]+|[^a-zA-Zа-яА-Я'-]+$/g, "");
@@ -718,10 +1062,75 @@
       }
     }
 
+    async function openTranslationCard(displayText, lookupKey) {
+      if (!lookupKey) return;
+      if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+        ytPlayer.pauseVideo();
+      }
+      selectedWordClean = lookupKey;
+      wordCardEn.textContent = displayText;
+      wordCardRu.textContent = " — перевод…";
+      wordCard.classList.add("visible");
+      const tr = await translateText(displayText, "en", "ru");
+      wordCardRu.textContent = tr ? ` — ${tr}` : " — перевод не найден";
+    }
+
+    // Перевод выделенной мышкой группы слов
+    subEn.addEventListener("mouseup", () => {
+      if (phraseSelectMode) return;
+      const sel = window.getSelection();
+      const text = sel ? sel.toString().replace(/\s+/g, " ").trim() : "";
+      if (text && text.includes(" ")) {
+        openTranslationCard(text, text.toLowerCase());
+      }
+    });
+
+    // Режим поочерёдного выбора слов кликами (удобно на телефоне и ПК)
+    const phraseSelectModeBtn = document.getElementById("phraseSelectModeBtn");
+    const translateSelectedWordsBtn = document.getElementById("translateSelectedWordsBtn");
+    const clearSelectedWordsBtn = document.getElementById("clearSelectedWordsBtn");
+
+    function updatePhraseToolbar() {
+      phraseSelectModeBtn.textContent = phraseSelectMode
+        ? "Выбрать фразу из слов: ВКЛ"
+        : "Выбрать фразу из слов: ВЫКЛ";
+      phraseSelectModeBtn.classList.toggle("active-btn", phraseSelectMode);
+      const hasSel = selectedTokenIndices.size > 0;
+      translateSelectedWordsBtn.style.display = hasSel ? "inline-block" : "none";
+      clearSelectedWordsBtn.style.display = hasSel ? "inline-block" : "none";
+    }
+
+    phraseSelectModeBtn.addEventListener("click", () => {
+      phraseSelectMode = !phraseSelectMode;
+      selectedTokenIndices.clear();
+      updatePhraseToolbar();
+      if (activeSentenceIndex >= 0 && sentences[activeSentenceIndex]) {
+        renderInteractiveSentence(sentences[activeSentenceIndex].en);
+      }
+    });
+
+    clearSelectedWordsBtn.addEventListener("click", () => {
+      selectedTokenIndices.clear();
+      updatePhraseToolbar();
+      if (activeSentenceIndex >= 0 && sentences[activeSentenceIndex]) {
+        renderInteractiveSentence(sentences[activeSentenceIndex].en);
+      }
+    });
+
+    translateSelectedWordsBtn.addEventListener("click", () => {
+      const sorted = Array.from(selectedTokenIndices).sort((a, b) => a - b);
+      const phrase = sorted.map((i) => currentTokensList[i]).join(" ").replace(/\s+/g, " ").trim();
+      if (phrase) {
+        openTranslationCard(phrase, phrase.toLowerCase());
+      }
+    });
+
     function renderInteractiveSentence(enText) {
       subEn.innerHTML = "";
       const tokens = (enText || "").split(/(\s+)/);
-      tokens.forEach((tok) => {
+      currentTokensList = tokens;
+
+      tokens.forEach((tok, idx) => {
         if (/^\s+$/.test(tok)) {
           subEn.appendChild(document.createTextNode(tok));
           return;
@@ -734,17 +1143,19 @@
         if (key && wordKnowledge[key]) {
           btn.classList.add(`lvl-${wordKnowledge[key]}`);
         }
+        if (selectedTokenIndices.has(idx)) {
+          btn.classList.add("selected-phrase");
+        }
         if (key) {
-          btn.addEventListener("click", async () => {
-            if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
-              ytPlayer.pauseVideo();
+          btn.addEventListener("click", () => {
+            if (phraseSelectMode) {
+              if (selectedTokenIndices.has(idx)) selectedTokenIndices.delete(idx);
+              else selectedTokenIndices.add(idx);
+              btn.classList.toggle("selected-phrase", selectedTokenIndices.has(idx));
+              updatePhraseToolbar();
+              return;
             }
-            selectedWordClean = key;
-            wordCardEn.textContent = tok;
-            wordCardRu.textContent = " — перевод…";
-            wordCard.classList.add("visible");
-            const tr = await translateText(key, "en", "ru");
-            wordCardRu.textContent = tr ? ` — ${tr}` : " — перевод не найден";
+            openTranslationCard(tok, key);
           });
         }
         subEn.appendChild(btn);
@@ -806,7 +1217,7 @@
       if (!Array.isArray(data.sentences) || data.sentences.length === 0) {
         throw new Error("Пустой список предложений");
       }
-      return { sentences: data.sentences, source: `Worker (${data.lang || "en"})` };
+      return { sentences: data.sentences, source: `Сервер (${data.lang || "en"})` };
     }
 
     function renderTranscriptList() {
@@ -830,8 +1241,12 @@
     function showSentenceOnScreen(idx) {
       const item = sentences[idx];
       if (!item) return;
+      selectedTokenIndices.clear();
+      updatePhraseToolbar();
       renderInteractiveSentence(item.en);
       subRu.textContent = item.ru || "";
+      floatingEn.textContent = item.en;
+      floatingRu.textContent = item.ru || "";
       sentenceCounter.textContent = `Предложение: ${idx + 1} / ${sentences.length}`;
     }
 
@@ -870,7 +1285,7 @@
       } catch (err) {
         sentences = [...DEMO_SENTENCES];
         statusMsg.className = "status warn";
-        statusMsg.textContent = `Авто-субтитры с сервера не получены (${err.message}). Можно вставить текст ниже или пользоваться демо.`;
+        statusMsg.textContent = `Авто-субтитры не получены (${err.message}). Можно вставить текст ниже или пользоваться демо.`;
       }
 
       renderTranscriptList();
@@ -904,7 +1319,6 @@
       startPolling();
     }
 
-    // Сборка предложений из сырого скопированного текста и перевод на русский
     document.getElementById("buildFromTextBtn").addEventListener("click", async () => {
       const rawTextInput = document.getElementById("rawTextInput");
       const textBuildStatus = document.getElementById("textBuildStatus");
@@ -972,7 +1386,8 @@
           return;
         }
 
-        const foundIdx = sentences.findIndex((s) => t >= s.start && t < s.end);
+        const offsetSec = parseFloat(endOffsetInput.value) || 0;
+        const foundIdx = sentences.findIndex((s) => t >= s.start && t < Math.max(s.start + 0.2, s.end + offsetSec));
         if (foundIdx !== -1 && foundIdx !== activeSentenceIndex) {
           activeSentenceIndex = foundIdx;
           handledEndForIndex = -1;
@@ -982,7 +1397,8 @@
 
         if (activeSentenceIndex !== -1 && !segmentMode) {
           const cur = sentences[activeSentenceIndex];
-          if (t >= cur.end - 0.08 && handledEndForIndex !== activeSentenceIndex) {
+          const effectiveEnd = Math.max(cur.start + 0.2, cur.end + offsetSec);
+          if (t >= effectiveEnd - 0.05 && handledEndForIndex !== activeSentenceIndex) {
             handledEndForIndex = activeSentenceIndex;
 
             if (repeatSentenceEl.checked) {
@@ -994,7 +1410,7 @@
             }
           }
         }
-      }, 80);
+      }, 70);
     }
 
     const tag = document.createElement("script");
@@ -1044,6 +1460,10 @@
     document.getElementById("prevSentenceBtn").addEventListener("click", goPrevSentence);
     document.getElementById("nextSentenceBtn").addEventListener("click", goNextSentence);
     document.getElementById("repeatNowBtn").addEventListener("click", repeatCurrentSentence);
+
+    document.getElementById("floatPrevBtn").addEventListener("click", goPrevSentence);
+    document.getElementById("floatRepeatBtn").addEventListener("click", repeatCurrentSentence);
+    document.getElementById("floatNextBtn").addEventListener("click", goNextSentence);
 
     function adjustInput(el, delta) {
       const val = Math.max(0, (parseFloat(el.value) || 0) + delta);
