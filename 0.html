@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Урок английского — YouTube тренажёр (Вер. 0.5)</title>
+  <title>Урок английского — YouTube тренажёр (Вер. 0.6)</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -42,7 +42,6 @@
       gap: 16px;
     }
 
-    /* Полноэкранный режим контейнера тренажёра */
     .app:fullscreen {
       max-width: 100%;
       width: 100vw;
@@ -125,7 +124,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.05s ease;
+      transition: background 0.15s ease;
     }
 
     button:hover {
@@ -176,13 +175,8 @@
       font-weight: 600;
     }
 
-    .status.warn {
-      color: var(--warn);
-    }
-
-    .status.ok {
-      color: var(--success);
-    }
+    .status.warn { color: var(--warn); }
+    .status.ok { color: var(--success); }
 
     .api-config {
       margin-top: 10px;
@@ -262,17 +256,17 @@
       outline: 1px solid #60a5fa;
     }
 
-    .word-btn.lvl-unknown {
+    body.show-knowledge .word-btn.lvl-unknown {
       border-bottom-color: var(--unknown);
       background: rgba(239, 68, 68, 0.14);
     }
 
-    .word-btn.lvl-learning {
+    body.show-knowledge .word-btn.lvl-learning {
       border-bottom-color: var(--learning);
       background: rgba(245, 158, 11, 0.14);
     }
 
-    .word-btn.lvl-known {
+    body.show-knowledge .word-btn.lvl-known {
       border-bottom-color: var(--known);
       background: rgba(34, 197, 94, 0.12);
     }
@@ -294,9 +288,7 @@
       gap: 8px;
     }
 
-    .word-card.visible {
-      display: flex;
-    }
+    .word-card.visible { display: flex; }
 
     .word-card-top {
       display: flex;
@@ -306,40 +298,19 @@
       flex-wrap: wrap;
     }
 
-    .word-title {
-      font-size: 17px;
-      font-weight: 700;
-      color: #fff;
-    }
-
-    .word-tr {
-      font-size: 15px;
-      color: #cbd5e1;
-    }
-
-    .rate-btns {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
+    .word-title { font-size: 17px; font-weight: 700; color: #fff; }
+    .word-tr { font-size: 15px; color: #cbd5e1; }
+    .rate-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .rate-unknown { background: #dc2626; }
-    .rate-unknown:hover { background: #b91c1c; }
     .rate-learning { background: #d97706; }
-    .rate-learning:hover { background: #b45309; }
     .rate-known { background: #16a34a; }
-    .rate-known:hover { background: #15803d; }
 
-    .sub-ru {
-      font-size: 16px;
-      color: #cbd5e1;
-      min-height: 24px;
-    }
+    .sub-ru { font-size: 16px; color: #cbd5e1; min-height: 24px; }
 
     .controls-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
+      gap: 12px;
       align-items: center;
       justify-content: space-between;
     }
@@ -347,22 +318,22 @@
     .toggles {
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
+      gap: 12px;
       align-items: center;
     }
 
     .toggle {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 14px;
+      gap: 6px;
+      font-size: 13px;
       cursor: pointer;
       user-select: none;
     }
 
     .toggle input {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       accent-color: var(--accent);
       cursor: pointer;
     }
@@ -370,37 +341,25 @@
     .offset-box {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       background: var(--panel-2);
       border: 1px solid var(--border);
-      padding: 5px 10px;
+      padding: 4px 8px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12px;
     }
 
     .offset-box input {
-      width: 68px;
-      padding: 4px 6px;
+      width: 60px;
+      padding: 3px 5px;
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
     }
 
-    .nav-btns {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
-    .ab-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .ab-title {
-      font-size: 15px;
-      font-weight: 600;
-    }
+    .ab-panel { display: flex; flex-direction: column; gap: 12px; }
+    .ab-title { font-size: 15px; font-weight: 600; }
 
     .ab-grid {
       display: grid;
@@ -426,29 +385,14 @@
       color: var(--muted);
     }
 
-    .marker-controls {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
+    .marker-controls { display: flex; gap: 6px; align-items: center; }
+    .marker-controls input[type="number"] { width: 90px; padding: 6px 8px; }
+    .ab-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-    .marker-controls input[type="number"] {
-      width: 90px;
-      padding: 6px 8px;
-    }
-
-    .ab-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-
-    /* Настройки плавающего блока субтитров */
     .overlay-controls-grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       font-size: 13px;
     }
@@ -463,16 +407,15 @@
       border-radius: 10px;
     }
 
-    /* Плавающий перетаскиваемый и масштабируемый блок субтитров */
     .floating-subs {
       position: fixed;
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%);
-      width: 680px;
-      max-width: 94vw;
-      min-width: 240px;
-      min-height: 75px;
+      width: 720px;
+      max-width: 95vw;
+      min-width: 260px;
+      min-height: 90px;
       resize: both;
       overflow: auto;
       background: rgba(15, 17, 21, 0.82);
@@ -487,13 +430,8 @@
       backdrop-filter: blur(4px);
     }
 
-    .floating-subs.hidden {
-      display: none !important;
-    }
-
-    .floating-subs.not-top {
-      z-index: 5;
-    }
+    .floating-subs.hidden { display: none !important; }
+    .floating-subs.not-top { z-index: 5; }
 
     .floating-header {
       display: flex;
@@ -506,6 +444,14 @@
       color: #cbd5e1;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       padding-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .floating-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
     }
 
     .floating-en {
@@ -540,20 +486,9 @@
       font-size: 14px;
     }
 
-    .sentence-item:hover {
-      border-color: var(--border);
-    }
-
-    .sentence-item.active {
-      border-color: var(--accent);
-      background: rgba(59, 130, 246, 0.14);
-    }
-
-    .sentence-item .ru-small {
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 2px;
-    }
+    .sentence-item:hover { border-color: var(--border); }
+    .sentence-item.active { border-color: var(--accent); background: rgba(59, 130, 246, 0.14); }
+    .sentence-item .ru-small { color: var(--muted); font-size: 12px; margin-top: 2px; }
 
     .hotkeys-footer {
       display: grid;
@@ -568,22 +503,9 @@
       padding: 12px;
     }
 
-    .hk-block h3 {
-      margin: 0 0 8px;
-      font-size: 14px;
-      color: #fff;
-    }
-
-    .hk-block ul {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .hk-block li {
-      margin-bottom: 4px;
-    }
+    .hk-block h3 { margin: 0 0 8px; font-size: 14px; color: #fff; }
+    .hk-block ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+    .hk-block li { margin-bottom: 4px; }
 
     kbd {
       background: var(--panel);
@@ -594,9 +516,15 @@
       color: var(--text);
       font-family: monospace;
     }
+
+    .note-info {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
   </style>
 </head>
-<body>
+<body class="show-knowledge">
   <div class="app" id="appRoot">
     <div class="card">
       <h1>
@@ -613,7 +541,7 @@
       </div>
 
       <div class="sub-bar">
-        <span class="version-badge" id="versionBadge">Вер. 0.5</span>
+        <span class="version-badge" id="versionBadge">Вер. 0.6</span>
         <span id="statusMsg" class="status">
           Вставьте ссылку на видео и нажмите «Загрузить видео».
         </span>
@@ -621,11 +549,7 @@
 
       <div class="api-config">
         <span style="font-size: 12px; color: var(--muted);">URL сервера субтитров:</span>
-        <input
-          id="subApiInput"
-          type="text"
-          placeholder="http://127.0.0.1:5000"
-        />
+        <input id="subApiInput" type="text" placeholder="http://127.0.0.1:5000" />
         <button id="saveApiBtn" class="secondary small" type="button">Сохранить URL</button>
       </div>
     </div>
@@ -636,12 +560,22 @@
       </div>
     </div>
 
-    <!-- Настройки плавающего оверлея субтитров -->
     <div class="card">
-      <div class="ab-title" style="margin-bottom: 10px;">Плавающий блок субтитров (можно перетаскивать и тянуть за уголок)</div>
+      <div class="ab-title" style="margin-bottom: 10px;">Плавающий блок субтитров и русская озвучка</div>
       <div class="overlay-controls-grid">
         <button id="toggleFloatBtn" class="small" type="button">Скрыть плавающий блок</button>
         <button id="toggleTopBtn" class="secondary small active-btn" type="button">Поверх всех: ВКЛ</button>
+
+        <label class="ctrl-pill">
+          <input id="ruTtsEnabled" type="checkbox" />
+          <span>Озвучка RU (очередь по таймингам)</span>
+        </label>
+
+        <label class="ctrl-pill">
+          <span>Скорость RU:</span>
+          <input id="ruTtsRate" type="range" min="0.7" max="1.6" step="0.1" value="1.1" />
+          <span id="ruTtsRateVal">1.1x</span>
+        </label>
 
         <label class="ctrl-pill">
           <span>Цвет фона:</span>
@@ -672,7 +606,7 @@
         </div>
         <span id="timeReadout">Время: 0.0s</span>
       </div>
-      <div id="subEn" class="sub-en" title="Нажмите на слово или выделите несколько слов мышкой для перевода">Ожидание запуска видео…</div>
+      <div id="subEn" class="sub-en" title="Нажмите на слово или выделите несколько слов мышкой (берутся полные слова)">Ожидание запуска видео…</div>
       <div id="subRu" class="sub-ru"></div>
 
       <div id="wordCard" class="word-card">
@@ -696,19 +630,31 @@
         <div class="toggles">
           <label class="toggle">
             <input id="pauseAtEnd" type="checkbox" />
-            <span>Пауза в конце предложения</span>
+            <span>Пауза в конце</span>
           </label>
           <label class="toggle">
             <input id="repeatSentence" type="checkbox" />
-            <span>Повторять предложение сначала</span>
+            <span>Повторять</span>
           </label>
 
-          <div class="offset-box" title="Отрицательное значение (например -0.2) остановит раньше, положительное — позже">
-            <span>Сдвиг паузы (сек):</span>
+          <div class="offset-box" title="Сдвиг начала предложения (сек)">
+            <span>Старт:</span>
+            <button id="startOffsetMinus" class="secondary small" type="button">-0.1</button>
+            <input id="startOffsetInput" type="number" step="0.1" value="0.0" />
+            <button id="startOffsetPlus" class="secondary small" type="button">+0.1</button>
+          </div>
+
+          <div class="offset-box" title="Сдвиг конца предложения для паузы/повтора (сек)">
+            <span>Конец:</span>
             <button id="offsetMinus" class="secondary small" type="button">-0.1</button>
             <input id="endOffsetInput" type="number" step="0.1" value="-0.2" />
             <button id="offsetPlus" class="secondary small" type="button">+0.1</button>
           </div>
+
+          <label class="toggle" title="Включить или отключить подсветку цветов «Не знаю / Учу / Знаю»">
+            <input id="toggleKnowledgeColors" type="checkbox" checked />
+            <span>Знание</span>
+          </label>
         </div>
 
         <div class="nav-btns">
@@ -772,9 +718,23 @@
     </div>
 
     <div class="card">
-      <div class="ab-title" style="margin-bottom: 10px;">Блокнот урока и горячие клавиши</div>
+      <div class="ab-title" style="margin-bottom: 6px;">Блокнот урока, запуск скрипта и горячие клавиши</div>
+      <div class="note-info">
+        Блокнот хранит текст локально в вашем браузере (<code>localStorage</code>) — он сохраняется между перезагрузками страницы, но может очиститься при очистке данных браузера. Для быстрой очистки нажмите кнопку ниже.
+      </div>
       <textarea id="lessonNotes" placeholder="Ваши заметки, новые фразы или шпаргалка к уроку (сохраняется автоматически)…"></textarea>
-      <div class="hotkeys-footer" style="margin-top: 12px;">
+      <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
+        <button id="clearNotesBtn" class="secondary small" type="button">Очистить блокнот</button>
+      </div>
+
+      <div class="hotkeys-footer" style="margin-top: 14px;">
+        <div class="hk-block">
+          <h3>Запуск скрипта субтитров (ПК)</h3>
+          <ul>
+            <li>Команда запуска: <code>python sub_server.py</code> (обязательно с <code>python</code> в начале)</li>
+            <li>Адрес сервера: <code>http://127.0.0.1:5000</code></li>
+          </ul>
+        </div>
         <div class="hk-block">
           <h3>Видео и предложения</h3>
           <ul>
@@ -795,15 +755,19 @@
     </div>
   </div>
 
-  <!-- Плавающий независимый блок субтитров -->
+  <!-- Плавающий независимый блок субтитров с мини-управлением -->
   <div id="floatingSubs" class="floating-subs">
     <div id="floatingDragHandle" class="floating-header">
-      <span>⠿ Субтитры (тяните за заголовок, размер — за угол)</span>
-      <div style="display:flex; gap:6px;">
-        <button id="floatPrevBtn" class="secondary small" type="button" style="padding:2px 6px;">←</button>
-        <button id="floatRepeatBtn" class="secondary small" type="button" style="padding:2px 6px;">↻</button>
-        <button id="floatNextBtn" class="secondary small" type="button" style="padding:2px 6px;">→</button>
-        <button id="floatHideInnerBtn" class="secondary small" type="button" style="padding:2px 6px;">✕</button>
+      <span>⠿ Субтитры</span>
+      <div class="floating-toolbar">
+        <button id="floatPauseBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Пауза/Пуск">⏯</button>
+        <button id="floatPrevBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Пред. фраза">←</button>
+        <button id="floatRepeatBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Повтор фразы">↻</button>
+        <button id="floatNextBtn" class="secondary small" type="button" style="padding:2px 6px;" title="След. фраза">→</button>
+        <button id="floatSetABtn" class="secondary small" type="button" style="padding:2px 6px;" title="Засечка A">A</button>
+        <button id="floatSetBBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Засечка B">B</button>
+        <button id="floatPlayABBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Прослушать A–B">▶AB</button>
+        <button id="floatHideInnerBtn" class="secondary small" type="button" style="padding:2px 6px;" title="Скрыть">✕</button>
       </div>
     </div>
     <div id="floatingEn" class="floating-en">Ожидание субтитров…</div>
@@ -811,11 +775,13 @@
   </div>
 
   <script>
-    const VERSION = "Вер. 0.5";
+    const VERSION = "Вер. 0.6";
     const API_STORAGE_KEY = "yt_lesson_sub_api_url";
     const WORDS_STORAGE_KEY = "yt_lesson_words_knowledge_v1";
-    const OFFSET_STORAGE_KEY = "yt_lesson_end_offset_v1";
+    const START_OFFSET_STORAGE_KEY = "yt_lesson_start_offset_v1";
+    const END_OFFSET_STORAGE_KEY = "yt_lesson_end_offset_v1";
     const NOTES_STORAGE_KEY = "yt_lesson_notes_v1";
+    const KNOWLEDGE_COLOR_KEY = "yt_lesson_show_knowledge_v1";
 
     const DEMO_SENTENCES = [
       {
@@ -841,6 +807,7 @@
     let sentences = [...DEMO_SENTENCES];
     let activeSentenceIndex = -1;
     let handledEndForIndex = -1;
+    let spokenSentenceIndex = -1;
     let segmentMode = false;
     let ytPlayer = null;
     let apiReady = false;
@@ -848,7 +815,6 @@
     let pollTimer = null;
     let selectedWordClean = null;
 
-    // Режим выбора нескольких слов кликами
     let phraseSelectMode = false;
     let selectedTokenIndices = new Set();
     let currentTokensList = [];
@@ -882,14 +848,20 @@
 
     const pauseAtEndEl = document.getElementById("pauseAtEnd");
     const repeatSentenceEl = document.getElementById("repeatSentence");
+    const startOffsetInput = document.getElementById("startOffsetInput");
     const endOffsetInput = document.getElementById("endOffsetInput");
+    const toggleKnowledgeColors = document.getElementById("toggleKnowledgeColors");
     const loopSegEl = document.getElementById("loopSeg");
     const segStartInput = document.getElementById("segStart");
     const segEndInput = document.getElementById("segEnd");
 
-    const lessonNotes = document.getElementById("lessonNotes");
+    const ruTtsEnabled = document.getElementById("ruTtsEnabled");
+    const ruTtsRate = document.getElementById("ruTtsRate");
+    const ruTtsRateVal = document.getElementById("ruTtsRateVal");
 
-    // Плавающий блок
+    const lessonNotes = document.getElementById("lessonNotes");
+    const clearNotesBtn = document.getElementById("clearNotesBtn");
+
     const floatingSubs = document.getElementById("floatingSubs");
     const floatingDragHandle = document.getElementById("floatingDragHandle");
     const floatingEn = document.getElementById("floatingEn");
@@ -903,30 +875,75 @@
     const floatFontSizeVal = document.getElementById("floatFontSizeVal");
 
     subApiInput.value = localStorage.getItem(API_STORAGE_KEY) || "http://127.0.0.1:5000";
-    endOffsetInput.value = localStorage.getItem(OFFSET_STORAGE_KEY) || "-0.2";
+    startOffsetInput.value = localStorage.getItem(START_OFFSET_STORAGE_KEY) || "0.0";
+    endOffsetInput.value = localStorage.getItem(END_OFFSET_STORAGE_KEY) || "-0.2";
     lessonNotes.value = localStorage.getItem(NOTES_STORAGE_KEY) || "";
+
+    const savedShowKnowledge = localStorage.getItem(KNOWLEDGE_COLOR_KEY);
+    if (savedShowKnowledge === "0") {
+      toggleKnowledgeColors.checked = false;
+      document.body.classList.remove("show-knowledge");
+    }
+
+    toggleKnowledgeColors.addEventListener("change", () => {
+      document.body.classList.toggle("show-knowledge", toggleKnowledgeColors.checked);
+      localStorage.setItem(KNOWLEDGE_COLOR_KEY, toggleKnowledgeColors.checked ? "1" : "0");
+    });
 
     lessonNotes.addEventListener("input", () => {
       localStorage.setItem(NOTES_STORAGE_KEY, lessonNotes.value);
     });
 
-    function saveOffset() {
-      const val = parseFloat(endOffsetInput.value);
-      if (!Number.isNaN(val)) {
-        localStorage.setItem(OFFSET_STORAGE_KEY, val.toFixed(1));
-      }
+    clearNotesBtn.addEventListener("click", () => {
+      lessonNotes.value = "";
+      localStorage.removeItem(NOTES_STORAGE_KEY);
+    });
+
+    function saveOffsets() {
+      const sVal = parseFloat(startOffsetInput.value);
+      const eVal = parseFloat(endOffsetInput.value);
+      if (!Number.isNaN(sVal)) localStorage.setItem(START_OFFSET_STORAGE_KEY, sVal.toFixed(1));
+      if (!Number.isNaN(eVal)) localStorage.setItem(END_OFFSET_STORAGE_KEY, eVal.toFixed(1));
     }
 
-    endOffsetInput.addEventListener("change", saveOffset);
+    startOffsetInput.addEventListener("change", saveOffsets);
+    endOffsetInput.addEventListener("change", saveOffsets);
+
+    document.getElementById("startOffsetMinus").addEventListener("click", () => {
+      startOffsetInput.value = ((parseFloat(startOffsetInput.value) || 0) - 0.1).toFixed(1);
+      saveOffsets();
+    });
+    document.getElementById("startOffsetPlus").addEventListener("click", () => {
+      startOffsetInput.value = ((parseFloat(startOffsetInput.value) || 0) + 0.1).toFixed(1);
+      saveOffsets();
+    });
     document.getElementById("offsetMinus").addEventListener("click", () => {
-      const val = (parseFloat(endOffsetInput.value) || 0) - 0.1;
-      endOffsetInput.value = val.toFixed(1);
-      saveOffset();
+      endOffsetInput.value = ((parseFloat(endOffsetInput.value) || 0) - 0.1).toFixed(1);
+      saveOffsets();
     });
     document.getElementById("offsetPlus").addEventListener("click", () => {
-      const val = (parseFloat(endOffsetInput.value) || 0) + 0.1;
-      endOffsetInput.value = val.toFixed(1);
-      saveOffset();
+      endOffsetInput.value = ((parseFloat(endOffsetInput.value) || 0) + 0.1).toFixed(1);
+      saveOffsets();
+    });
+
+    ruTtsRate.addEventListener("input", () => {
+      ruTtsRateVal.textContent = `${parseFloat(ruTtsRate.value).toFixed(1)}x`;
+    });
+
+    // Озвучка русского перевода в очереди по таймингам
+    function enqueueRussianSpeech(ruText) {
+      if (!ruTtsEnabled.checked || !ruText || !ruText.trim()) return;
+      if (!("speechSynthesis" in window)) return;
+      const utter = new SpeechSynthesisUtterance(ruText.trim());
+      utter.lang = "ru-RU";
+      utter.rate = parseFloat(ruTtsRate.value) || 1.1;
+      window.speechSynthesis.speak(utter);
+    }
+
+    ruTtsEnabled.addEventListener("change", () => {
+      if (!ruTtsEnabled.checked && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
     });
 
     saveApiBtn.addEventListener("click", () => {
@@ -937,7 +954,6 @@
       statusMsg.textContent = cleanUrl ? `URL сервера сохранён: ${cleanUrl}` : "URL сервера очищен.";
     });
 
-    // Полноэкранный режим контейнера тренажёра (чтобы плавающий блок оставался поверх видео)
     document.getElementById("fullscreenAppBtn").addEventListener("click", () => {
       if (!document.fullscreenElement) {
         appRoot.requestFullscreen().catch(() => {});
@@ -946,7 +962,6 @@
       }
     });
 
-    // Управление плавающим блоком субтитров
     function updateFloatingStyle() {
       const hex = floatBgColor.value || "#0f1115";
       const alpha = parseFloat(floatOpacity.value);
@@ -995,7 +1010,6 @@
       }
     });
 
-    // Перетаскивание плавающего блока мышкой и касанием
     (function enableDrag(el, handle) {
       let dragging = false;
       let startX = 0, startY = 0, origLeft = 0, origTop = 0;
@@ -1075,17 +1089,80 @@
       wordCardRu.textContent = tr ? ` — ${tr}` : " — перевод не найден";
     }
 
-    // Перевод выделенной мышкой группы слов
+    // Расширение выделения текста до полных слов, если выделение начато с середины слова
+    function expandRangeToFullWords(range) {
+      if (!range || range.collapsed) return null;
+      const container = subEn;
+
+      const startRange = range.cloneRange();
+      startRange.collapse(true);
+      startRange.setStart(container, 0);
+      const beforeStartText = startRange.toString();
+
+      const fullRange = range.cloneRange();
+      fullRange.setEnd(container, container.childNodes.length);
+      const selectedAndAfterText = fullRange.toString();
+      const totalText = container.textContent || "";
+      const selLen = range.toString().length;
+      const startOffset = beforeStartText.length;
+      const endOffset = startOffset + selLen;
+
+      let wordStart = startOffset;
+      while (wordStart > 0 && !/\s/.test(totalText[wordStart - 1])) {
+        wordStart--;
+      }
+
+      let wordEnd = endOffset;
+      while (wordEnd < totalText.length && !/\s/.test(totalText[wordEnd])) {
+        wordEnd++;
+      }
+
+      const phrase = totalText.slice(wordStart, wordEnd).replace(/\s+/g, " ").trim();
+      if (!phrase) return null;
+
+      // Попробуем выделить полные слова визуально в DOM
+      let currentPos = 0;
+      const newRange = document.createRange();
+      let foundStart = false;
+      let foundEnd = false;
+
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const len = node.nodeValue.length;
+        const nextPos = currentPos + len;
+
+        if (!foundStart && wordStart >= currentPos && wordStart <= nextPos) {
+          newRange.setStart(node, wordStart - currentPos);
+          foundStart = true;
+        }
+        if (foundStart && !foundEnd && wordEnd >= currentPos && wordEnd <= nextPos) {
+          newRange.setEnd(node, wordEnd - currentPos);
+          foundEnd = true;
+          break;
+        }
+        currentPos = nextPos;
+      }
+
+      if (foundStart && foundEnd) {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+      }
+
+      return phrase;
+    }
+
     subEn.addEventListener("mouseup", () => {
       if (phraseSelectMode) return;
       const sel = window.getSelection();
-      const text = sel ? sel.toString().replace(/\s+/g, " ").trim() : "";
-      if (text && text.includes(" ")) {
-        openTranslationCard(text, text.toLowerCase());
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      const phrase = expandRangeToFullWords(sel.getRangeAt(0));
+      if (phrase && phrase.includes(" ")) {
+        openTranslationCard(phrase, phrase.toLowerCase());
       }
     });
 
-    // Режим поочерёдного выбора слов кликами (удобно на телефоне и ПК)
     const phraseSelectModeBtn = document.getElementById("phraseSelectModeBtn");
     const translateSelectedWordsBtn = document.getElementById("translateSelectedWordsBtn");
     const clearSelectedWordsBtn = document.getElementById("clearSelectedWordsBtn");
@@ -1232,7 +1309,9 @@
         div.addEventListener("click", () => {
           segmentMode = false;
           handledEndForIndex = -1;
+          spokenSentenceIndex = idx;
           selectSentence(idx, true);
+          enqueueRussianSpeech(item.ru);
         });
         transcriptList.appendChild(div);
       });
@@ -1263,7 +1342,9 @@
 
       if (shouldSeekAndPlay && ytPlayer && typeof ytPlayer.seekTo === "function") {
         handledEndForIndex = -1;
-        ytPlayer.seekTo(item.start, true);
+        const startShift = parseFloat(startOffsetInput.value) || 0;
+        const seekTarget = Math.max(0, item.start + startShift);
+        ytPlayer.seekTo(seekTarget, true);
         if (typeof ytPlayer.playVideo === "function") {
           ytPlayer.playVideo();
         }
@@ -1275,6 +1356,7 @@
       statusMsg.textContent = `Загружаю видео (${videoId}) и получаю субтитры…`;
       activeSentenceIndex = -1;
       handledEndForIndex = -1;
+      spokenSentenceIndex = -1;
       segmentMode = false;
 
       try {
@@ -1349,6 +1431,7 @@
       sentences = built;
       activeSentenceIndex = -1;
       handledEndForIndex = -1;
+      spokenSentenceIndex = -1;
       renderTranscriptList();
       textBuildStatus.textContent = `Собрано предложений: ${sentences.length}. Перевожу на русский…`;
 
@@ -1386,25 +1469,40 @@
           return;
         }
 
-        const offsetSec = parseFloat(endOffsetInput.value) || 0;
-        const foundIdx = sentences.findIndex((s) => t >= s.start && t < Math.max(s.start + 0.2, s.end + offsetSec));
+        const startShift = parseFloat(startOffsetInput.value) || 0;
+        const endShift = parseFloat(endOffsetInput.value) || 0;
+
+        const foundIdx = sentences.findIndex((s) => {
+          const effStart = Math.max(0, s.start + startShift);
+          const effEnd = Math.max(effStart + 0.2, s.end + endShift);
+          return t >= effStart && t < effEnd;
+        });
+
         if (foundIdx !== -1 && foundIdx !== activeSentenceIndex) {
           activeSentenceIndex = foundIdx;
           handledEndForIndex = -1;
           showSentenceOnScreen(foundIdx);
           renderTranscriptList();
+
+          if (spokenSentenceIndex !== foundIdx) {
+            spokenSentenceIndex = foundIdx;
+            enqueueRussianSpeech(sentences[foundIdx].ru);
+          }
         }
 
         if (activeSentenceIndex !== -1 && !segmentMode) {
           const cur = sentences[activeSentenceIndex];
-          const effectiveEnd = Math.max(cur.start + 0.2, cur.end + offsetSec);
+          const effStart = Math.max(0, cur.start + startShift);
+          const effectiveEnd = Math.max(effStart + 0.2, cur.end + endShift);
           if (t >= effectiveEnd - 0.05 && handledEndForIndex !== activeSentenceIndex) {
             handledEndForIndex = activeSentenceIndex;
 
             if (repeatSentenceEl.checked) {
-              ytPlayer.seekTo(cur.start, true);
+              spokenSentenceIndex = activeSentenceIndex;
+              ytPlayer.seekTo(effStart, true);
               ytPlayer.playVideo();
               handledEndForIndex = -1;
+              enqueueRussianSpeech(cur.ru);
             } else if (pauseAtEndEl.checked) {
               ytPlayer.pauseVideo();
             }
@@ -1439,28 +1537,42 @@
       if (e.key === "Enter") startBtn.click();
     });
 
+    function togglePlayPause() {
+      if (!ytPlayer || typeof ytPlayer.getPlayerState !== "function") return;
+      const state = ytPlayer.getPlayerState();
+      if (state === 1) ytPlayer.pauseVideo();
+      else ytPlayer.playVideo();
+    }
+
     function goPrevSentence() {
       segmentMode = false;
       const target = activeSentenceIndex > 0 ? activeSentenceIndex - 1 : 0;
+      spokenSentenceIndex = target;
       selectSentence(target, true);
+      if (sentences[target]) enqueueRussianSpeech(sentences[target].ru);
     }
 
     function goNextSentence() {
       segmentMode = false;
       const target = activeSentenceIndex < sentences.length - 1 ? activeSentenceIndex + 1 : sentences.length - 1;
+      spokenSentenceIndex = target;
       selectSentence(target, true);
+      if (sentences[target]) enqueueRussianSpeech(sentences[target].ru);
     }
 
     function repeatCurrentSentence() {
       segmentMode = false;
       const target = activeSentenceIndex >= 0 ? activeSentenceIndex : 0;
+      spokenSentenceIndex = target;
       selectSentence(target, true);
+      if (sentences[target]) enqueueRussianSpeech(sentences[target].ru);
     }
 
     document.getElementById("prevSentenceBtn").addEventListener("click", goPrevSentence);
     document.getElementById("nextSentenceBtn").addEventListener("click", goNextSentence);
     document.getElementById("repeatNowBtn").addEventListener("click", repeatCurrentSentence);
 
+    document.getElementById("floatPauseBtn").addEventListener("click", togglePlayPause);
     document.getElementById("floatPrevBtn").addEventListener("click", goPrevSentence);
     document.getElementById("floatRepeatBtn").addEventListener("click", repeatCurrentSentence);
     document.getElementById("floatNextBtn").addEventListener("click", goNextSentence);
@@ -1507,6 +1619,10 @@
     document.getElementById("setEndFromNow").addEventListener("click", setEndFromNow);
     document.getElementById("playSegBtn").addEventListener("click", playSegmentAB);
 
+    document.getElementById("floatSetABtn").addEventListener("click", setStartFromNow);
+    document.getElementById("floatSetBBtn").addEventListener("click", setEndFromNow);
+    document.getElementById("floatPlayABBtn").addEventListener("click", playSegmentAB);
+
     document.getElementById("stopSegBtn").addEventListener("click", () => {
       segmentMode = false;
       if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
@@ -1527,10 +1643,7 @@
 
       if (e.code === "Space") {
         e.preventDefault();
-        if (!ytPlayer || typeof ytPlayer.getPlayerState !== "function") return;
-        const state = ytPlayer.getPlayerState();
-        if (state === 1) ytPlayer.pauseVideo();
-        else ytPlayer.playVideo();
+        togglePlayPause();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         goPrevSentence();
