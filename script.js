@@ -39,7 +39,7 @@ let currentPage = 1;
 let pageSize = 20;
 
 let columnVisibility = JSON.parse(localStorage.getItem('my_column_visibility')) || {
-    en: true, mainRu: true, extraRu: true, context: true, tags: true, actions: true
+    en: true, mainRu: true, extraRu: true, context: true, image: true, tags: true, actions: true
 };
 
 function togglePopBlock(blockId) {
@@ -277,6 +277,151 @@ function speakRu(text) {
 }
 
 // ==========================================
+// 2B. РАБОТА С ИЗОБРАЖЕНИЯМИ (ЗАГРУЗКА, ОБРЕЗКА, ПОИСК)
+// ==========================================
+function setWordImagePreview(dataUrl) {
+    const hidden = document.getElementById('wordImageData');
+    const box = document.getElementById('wordImagePreviewBox');
+    const img = document.getElementById('wordImagePreview');
+    if (hidden) hidden.value = dataUrl || '';
+    if (dataUrl) {
+        if (img) img.src = dataUrl;
+        if (box) box.style.display = 'flex';
+    } else {
+        if (img) img.src = '';
+        if (box) box.style.display = 'none';
+    }
+}
+
+function clearWordImage() {
+    setWordImagePreview('');
+    const fileInp = document.getElementById('wordImageFile');
+    if (fileInp) fileInp.value = '';
+}
+
+function processImageSourceToDataUrl(source, maxSize = 240, cropSquare = true) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                let sx = 0, sy = 0, sWidth = img.width, sHeight = img.height;
+
+                if (cropSquare && img.width && img.height) {
+                    const side = Math.min(img.width, img.height);
+                    sx = Math.floor((img.width - side) / 2);
+                    sy = Math.floor((img.height - side) / 2);
+                    sWidth = side;
+                    sHeight = side;
+                }
+
+                let targetW = maxSize;
+                let targetH = maxSize;
+                if (!cropSquare && img.width && img.height) {
+                    if (img.width >= img.height) {
+                        targetW = Math.min(maxSize, img.width);
+                        targetH = Math.round((img.height / img.width) * targetW);
+                    } else {
+                        targetH = Math.min(maxSize, img.height);
+                        targetW = Math.round((img.width / img.height) * targetH);
+                    }
+                }
+
+                canvas.width = Math.max(1, targetW);
+                canvas.height = Math.max(1, targetH);
+                ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.72));
+            } catch (err) {
+                reject(err);
+            }
+        };
+        img.onerror = reject;
+
+        if (source instanceof Blob || source instanceof File) {
+            const reader = new FileReader();
+            reader.onload = () => { img.src = reader.result; };
+            reader.onerror = reject;
+            reader.readAsDataURL(source);
+        } else {
+            img.src = source;
+        }
+    });
+}
+
+async function handleWordImageFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+        const dataUrl = await processImageSourceToDataUrl(file, 240, true);
+        setWordImagePreview(dataUrl);
+    } catch (e) {
+        alert('Не удалось обработать изображение.');
+    }
+}
+
+document.addEventListener('paste', async (e) => {
+    const formCard = document.getElementById('formCard');
+    if (!formCard || formCard.style.display === 'none') return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+                e.preventDefault();
+                try {
+                    const dataUrl = await processImageSourceToDataUrl(file, 240, true);
+                    setWordImagePreview(dataUrl);
+                } catch (_) {}
+            }
+            break;
+        }
+    }
+});
+
+let lastSearchedWord = '';
+let imageSearchOffset = 0;
+
+async function findImageUrlByWord(word, offsetIndex = 0) {
+    const query = encodeURIComponent(word.trim());
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${query}&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=240&format=json&origin=*`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+    const candidates = pages
+        .map(p => (p.imageinfo && p.imageinfo[0] && (p.imageinfo[0].thumburl || p.imageinfo[0].url)) || '')
+        .filter(u => u && !/\.svg$/i.test(u));
+    if (candidates.length === 0) return null;
+    return candidates[offsetIndex % candidates.length];
+}
+
+async function searchImageForCurrentWord(nextVariant = false) {
+    const word = document.getElementById('englishWord').value.trim();
+    if (!word) { alert('Сначала введите слово (EN)!'); return; }
+    if (word.toLowerCase() !== lastSearchedWord) {
+        lastSearchedWord = word.toLowerCase();
+        imageSearchOffset = 0;
+    } else if (nextVariant) {
+        imageSearchOffset++;
+    }
+
+    try {
+        const imgUrl = await findImageUrlByWord(word, imageSearchOffset);
+        if (!imgUrl) {
+            alert('Подходящая картинка не найдена. Попробуйте загрузить файл или вставить через Ctrl+V.');
+            return;
+        }
+        const dataUrl = await processImageSourceToDataUrl(imgUrl, 240, true);
+        setWordImagePreview(dataUrl);
+    } catch (e) {
+        alert('Не удалось загрузить картинку по слову.');
+    }
+}
+
+// ==========================================
 // 3. БЫСТРОЕ РЕДАКТИРОВАНИЕ ТЕГОВ
 // ==========================================
 let editingWordIdForTags = null;
@@ -344,7 +489,7 @@ function saveQuickTagChanges() {
 }
 
 // ==========================================
-// 4. ТЕГИ В ФОРМЕ СЛОВАРЯ (С ЗАЩИТОЙ УДАЛЕНИЯ)
+// 4. ТЕГИ В ФОРМЕ СЛОВАРЯ
 // ==========================================
 function editCategoryName(catId) {
     const cat = categories.find(c => c.id === catId);
@@ -421,7 +566,7 @@ function renderFormSelectedTags() {
 }
 
 // ==========================================
-// 5. АВТОПЕРЕВОД, АВТОПОДБОР ЧАСТИ РЕЧИ И КНОПКА ДОБАВИТЬ ВСЕ
+// 5. АВТОПЕРЕВОД И СОХРАНЕНИЕ СЛОВА
 // ==========================================
 let lastFetchedData = null;
 
@@ -436,7 +581,6 @@ async function fetchWordDetails(word) {
         let detectedPos = '';
         
         if (data[1] && Array.isArray(data[1])) {
-            // Надежное извлечение части речи (noun, verb, adjective и т.д.) из словаря Google Translate
             data[1].forEach(block => {
                 if (block[0]) {
                     const posStr = block[0].toLowerCase();
@@ -504,7 +648,6 @@ function autoTranslate(forceRefresh = false) {
             document.getElementById('mainTranslation').value = details.mainRu;
         }
 
-        // Автоматический выбор части речи в тегах формы
         if (details.pos) {
             categories.forEach(cat => {
                 if (cat.name.toLowerCase().includes('часть речи')) {
@@ -553,14 +696,15 @@ function saveWord() {
     const mainRu = document.getElementById('mainTranslation').value.trim();
     const extraRu = document.getElementById('extraTranslations').value.trim();
     const context = document.getElementById('contextInput').value.trim();
+    const image = document.getElementById('wordImageData').value || '';
 
     if (!en || !mainRu) { alert('Заполните слово и перевод!'); return; }
 
     const numericId = idInput ? parseInt(idInput) : Date.now();
     if (idInput) {
-        dictionary = dictionary.map(item => item.id === numericId ? { ...item, en, mainRu, extraRu, context, tags: [...selectedFormTags] } : item);
+        dictionary = dictionary.map(item => item.id === numericId ? { ...item, en, mainRu, extraRu, context, image, tags: [...selectedFormTags] } : item);
     } else {
-        dictionary.unshift({ id: numericId, en, mainRu, extraRu, context, tags: [...selectedFormTags] });
+        dictionary.unshift({ id: numericId, en, mainRu, extraRu, context, image, tags: [...selectedFormTags] });
     }
 
     lastEditedWordId = numericId;
@@ -578,6 +722,7 @@ function editWord(id) {
     document.getElementById('mainTranslation').value = item.mainRu || item.ru || '';
     document.getElementById('extraTranslations').value = item.extraRu || '';
     document.getElementById('contextInput').value = item.context || '';
+    setWordImagePreview(item.image || '');
     selectedFormTags = item.tags ? [...item.tags] : [];
     renderCategoriesUI(); renderFormSelectedTags();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -593,12 +738,13 @@ function resetForm() {
     document.getElementById('mainTranslation').value = '';
     document.getElementById('extraTranslations').value = '';
     document.getElementById('contextInput').value = '';
+    clearWordImage();
     selectedFormTags = [];
     renderCategoriesUI(); renderFormSelectedTags();
 }
 
 // ==========================================
-// 6. ТАБЛИЦА СЛОВАРЯ (С 3 ФИЛЬТРАМИ И ОБНОВЛЕНИЕМ ВЫБРАННЫХ)
+// 6. ТАБЛИЦА СЛОВАРЯ
 // ==========================================
 function toggleDuplicateFilter() {
     showOnlyDuplicates = !showOnlyDuplicates;
@@ -658,6 +804,7 @@ function renderTableHeaders() {
     html += `<th class="th-sortable" onclick="sortBy('mainRu')">Перевод</th>`;
     if (columnVisibility.extraRu) html += `<th>Доп. переводы</th>`;
     if (columnVisibility.context) html += `<th>Контекст</th>`;
+    if (columnVisibility.image) html += `<th>Фото</th>`;
     if (columnVisibility.tags) html += `<th class="th-sortable" onclick="sortBy('tags')">Теги</th>`;
     if (columnVisibility.actions) html += `<th class="th-sortable" onclick="sortBy('id')">Действия</th>`;
     tr.innerHTML = html;
@@ -746,7 +893,7 @@ function renderWords() {
     document.getElementById('pageInfoLabel').innerText = `Стр. ${currentPage} из ${totalPages || 1} (Всего: ${filtered.length})`;
 
     if (pageItems.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding:20px;">Слов не найдено</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888; padding:20px;">Слов не найдено</td></tr>';
         return;
     }
 
@@ -768,6 +915,9 @@ function renderWords() {
         if (columnVisibility.mainRu) html += `<td style="color:#27ae60; font-weight:600;">${item.mainRu || item.ru || ''}</td>`;
         if (columnVisibility.extraRu) html += `<td><div class="cell-scrollable">${item.extraRu || ''}</div></td>`;
         if (columnVisibility.context) html += `<td><div class="cell-scrollable">${item.context || ''}</div></td>`;
+        if (columnVisibility.image) {
+            html += `<td>${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb">` : '<span style="color:#94a3b8; font-size:11px;">—</span>'}</td>`;
+        }
         if (columnVisibility.tags) html += `<td><div class="tags">${tagsHtml}</div></td>`;
         if (columnVisibility.actions) html += `<td><div class="actions"><button class="btn-action" style="background:#0284c7;" onclick="openQuickTagModal(${item.id})">✏</button><button class="btn-action btn-edit" onclick="editWord(${item.id})">⚙️</button><button class="btn-action btn-delete" onclick="deleteWord(${item.id})">🗑️</button></div></td>`;
 
@@ -778,56 +928,17 @@ function renderWords() {
 }
 
 // ==========================================
-// ФУНКЦИЯ МАССОВОГО ОБНОВЛЕНИЯ ВЫБРАННЫХ СЛОВ
-// ==========================================
-async function refreshSelectedWords() {
-    if (selectedWordIds.length === 0) {
-        alert('Выберите галочками хотя бы одно слово в таблице!');
-        return;
-    }
-    if (!confirm(`Обновить переводы и автоматически определить части речи для ${selectedWordIds.length} слов(а)?`)) return;
-
-    let updatedCount = 0;
-    for (let id of selectedWordIds) {
-        const item = dictionary.find(w => w.id === id);
-        if (!item || !item.en) continue;
-
-        const details = await fetchWordDetails(item.en);
-        if (details && details.mainRu) {
-            item.mainRu = details.mainRu;
-            item.extraRu = details.extraRu;
-
-            // Добавляем тег части речи, если он определился и его еще нет
-            if (details.pos) {
-                if (!item.tags) item.tags = [];
-                categories.forEach(cat => {
-                    if (cat.name.toLowerCase().includes('часть речи')) {
-                        cat.tags.forEach(t => {
-                            if (details.pos === t && !item.tags.includes(t)) {
-                                item.tags.push(t);
-                            }
-                        });
-                    }
-                });
-            }
-            updatedCount++;
-        }
-        await new Promise(r => setTimeout(r, 100));
-    }
-
-    saveAndRender();
-    renderWords();
-    alert(`Успешно обновлено слов: ${updatedCount}`);
-}
-
-// ==========================================
-// 7. МАССОВОЕ ДОБАВЛЕНИЕ И ЭКСПОРТ/ИМПОРТ
+// 7. МАССОВОЕ ДОБАВЛЕНИЕ И ЭКСПОРТ/ИМПОРТ (С ПОДДЕРЖКОЙ КАРТИНОК)
 // ==========================================
 let bulkSelectedTags = ['new'];
 
 function openBulkAddModal() {
     document.getElementById('bulkAddModal').style.display = 'flex';
     document.getElementById('bulkWordsTextarea').value = '';
+    const filesInp = document.getElementById('bulkImagesInput');
+    if (filesInp) filesInp.value = '';
+    const autoImg = document.getElementById('bulkAutoFetchImage');
+    if (autoImg) autoImg.checked = false;
     document.getElementById('bulkAddProgress').style.display = 'none';
     bulkSelectedTags = ['new'];
     renderBulkCategoriesUI();
@@ -893,20 +1004,48 @@ function addCustomBulkTag(catId) {
 async function processBulkWordsAdd() {
     const raw = document.getElementById('bulkWordsTextarea').value;
     if (!raw.trim()) { alert('Введите слова!'); return; }
-    const words = raw.split(/[\n,]+/).map(w => w.trim().toLowerCase()).filter(w => w);
-    if (words.length === 0) return;
+    const entries = raw.split(/[\n,]+/).map(w => w.trim()).filter(w => w);
+    if (entries.length === 0) return;
+
+    const autoFetchImg = !!(document.getElementById('bulkAutoFetchImage') && document.getElementById('bulkAutoFetchImage').checked);
+    const attachedFiles = Array.from((document.getElementById('bulkImagesInput') && document.getElementById('bulkImagesInput').files) || []);
+    const fileMap = {};
+    for (const f of attachedFiles) {
+        const baseName = f.name.replace(/\.[^.]+$/, '').trim().toLowerCase();
+        if (baseName) fileMap[baseName] = f;
+        fileMap[f.name.trim().toLowerCase()] = f;
+    }
 
     const progBox = document.getElementById('bulkAddProgress');
     const progText = document.getElementById('bulkAddProgressText');
     progBox.style.display = 'block';
 
-    for (let i = 0; i < words.length; i++) {
-        progText.innerText = `${i + 1}/${words.length}`;
-        const en = words[i];
+    for (let i = 0; i < entries.length; i++) {
+        progText.innerText = `${i + 1}/${entries.length}`;
+        const parts = entries[i].split('|').map(s => s.trim());
+        const en = parts[0].toLowerCase();
+        const imgHint = parts[1] || '';
+
         const details = await fetchWordDetails(en);
         const mainRu = details ? details.mainRu : '';
         const extraRu = details ? details.extraRu : '';
         const context = `1. I need to ${en}. — Мне нужно ${mainRu || en}.`;
+
+        let imageData = '';
+        try {
+            if (imgHint && fileMap[imgHint.toLowerCase()]) {
+                imageData = await processImageSourceToDataUrl(fileMap[imgHint.toLowerCase()], 240, true);
+            } else if (fileMap[en]) {
+                imageData = await processImageSourceToDataUrl(fileMap[en], 240, true);
+            } else if (imgHint && /^https?:\/\//i.test(imgHint)) {
+                imageData = await processImageSourceToDataUrl(imgHint, 240, true);
+            } else if (autoFetchImg) {
+                const foundUrl = await findImageUrlByWord(en, 0);
+                if (foundUrl) imageData = await processImageSourceToDataUrl(foundUrl, 240, true);
+            }
+        } catch (_) {
+            imageData = '';
+        }
 
         let wordTags = [...bulkSelectedTags];
         if (details && details.pos) {
@@ -919,7 +1058,7 @@ async function processBulkWordsAdd() {
             });
         }
 
-        dictionary.unshift({ id: Date.now() + i, en, mainRu, extraRu, context, tags: wordTags });
+        dictionary.unshift({ id: Date.now() + i, en, mainRu, extraRu, context, image: imageData, tags: wordTags });
         await new Promise(r => setTimeout(r, 100));
     }
 
@@ -967,6 +1106,7 @@ function exportToExcel() {
         'Основной перевод': item.mainRu || item.ru || '',
         'Доп. переводы': item.extraRu || '',
         'Примеры / Контекст': item.context || '',
+        'Изображение': item.image || '',
         'Теги': item.tags ? item.tags.join(', ') : ''
     }));
     const ws = XLSX.utils.json_to_sheet(data);
@@ -979,22 +1119,40 @@ function importFromExcel(event) {
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
         try {
             const data = new Uint8Array(e.target.result);
             const wb = XLSX.read(data, { type: 'array' });
             const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
             let count = 0;
-            jsonRows.forEach((row, idx) => {
+            for (let idx = 0; idx < jsonRows.length; idx++) {
+                const row = jsonRows[idx];
                 const en = (row['Слово (EN)'] || row['Word'] || '').toString().trim();
                 const mainRu = (row['Основной перевод'] || row['Translation'] || '').toString().trim();
                 if (en && mainRu) {
                     const tagsRaw = (row['Теги'] || '').toString();
                     const tags = tagsRaw.split(',').map(t => t.trim().toLowerCase().replace(/^#/, '')).filter(t => t);
-                    dictionary.unshift({ id: Date.now() + idx, en, mainRu, extraRu: row['Доп. переводы'] || '', context: row['Примеры / Контекст'] || '', tags });
+                    let imageData = '';
+                    const imgRaw = (row['Изображение'] || row['Image'] || '').toString().trim();
+                    if (imgRaw) {
+                        try {
+                            imageData = await processImageSourceToDataUrl(imgRaw, 240, true);
+                        } catch (_) {
+                            imageData = '';
+                        }
+                    }
+                    dictionary.unshift({
+                        id: Date.now() + idx,
+                        en,
+                        mainRu,
+                        extraRu: row['Доп. переводы'] || '',
+                        context: row['Примеры / Контекст'] || '',
+                        image: imageData,
+                        tags
+                    });
                     count++;
                 }
-            });
+            }
             saveAndRender();
             alert(`Импортировано слов: ${count}`);
         } catch(err) { alert('Ошибка чтения файла Excel.'); }
@@ -1003,14 +1161,26 @@ function importFromExcel(event) {
 }
 
 // ==========================================
-// 8. ТРЕНАЖЕР И ИГРЫ
+// 8. ТРЕНАЖЕР И ИГРЫ (БЕЗ ПУСТЫХ ОТВЕТОВ, ЗАЩИТА ОТ ДВОЙНОГО КЛИКА И УЧЁТ «ВАШ ОТВЕТ»)
 // ==========================================
-let activeGame = { mode: '', words: [], currentIndex: 0, errors: [], correctWords: [], repeatWords: [], direction: 'both', sprintTimer: null, timeLeft: 60, score: 0 };
+let activeGame = { mode: '', words: [], currentIndex: 0, errors: [], correctWords: [], repeatWords: [], userAnswers: {}, direction: 'both', sprintTimer: null, timeLeft: 60, score: 0 };
 let trainerPoolWords = [];
 let trainerSelectedIds = [];
-let gameSelectedWordIds = [];
 let audioStreamTimeoutId = null;
+let gameAdvanceTimeoutId = null;
 let isTrainerSetupCollapsed = false;
+let isStepLocked = false;
+
+function recordUserAnswer(wordId, answerText) {
+    if (!wordId) return;
+    activeGame.userAnswers[wordId] = (answerText ?? '').toString().trim();
+}
+
+function clearGameTimers() {
+    if (audioStreamTimeoutId) { clearTimeout(audioStreamTimeoutId); audioStreamTimeoutId = null; }
+    if (gameAdvanceTimeoutId) { clearTimeout(gameAdvanceTimeoutId); gameAdvanceTimeoutId = null; }
+    if (activeGame.sprintTimer) { clearInterval(activeGame.sprintTimer); activeGame.sprintTimer = null; }
+}
 
 function populateGameTagFilters() {
     ['gameTagFilter1', 'gameTagFilter2', 'gameTagFilter3'].forEach((selId, index) => {
@@ -1081,7 +1251,7 @@ function renderTrainerChecklist() {
         return;
     }
 
-    container.innerHTML = filteredPool.map((w, idx) => {
+    container.innerHTML = filteredPool.map((w) => {
         const isChecked = trainerSelectedIds.includes(w.id);
         return `
             <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; background: #fff; padding: 4px 6px; border-radius: 4px; border: 1px solid #e2e8f0; cursor: pointer;">
@@ -1128,6 +1298,9 @@ function startGame(mode) {
         return;
     }
 
+    clearGameTimers();
+    isStepLocked = false;
+
     const selectedWords = trainerPoolWords.filter(w => trainerSelectedIds.includes(w.id));
     selectedWords.sort(() => Math.random() - 0.5);
 
@@ -1140,6 +1313,7 @@ function startGame(mode) {
         errors: [],
         correctWords: [],
         repeatWords: [],
+        userAnswers: {},
         direction,
         sprintTimer: null,
         timeLeft: 60,
@@ -1152,8 +1326,8 @@ function startGame(mode) {
 }
 
 function exitGame() {
-    if (audioStreamTimeoutId) clearTimeout(audioStreamTimeoutId);
-    if (activeGame.sprintTimer) clearInterval(activeGame.sprintTimer);
+    clearGameTimers();
+    isStepLocked = false;
     if (typeof cleanupVoiceCapture === 'function') cleanupVoiceCapture();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     document.getElementById('gameSetupCard').style.display = 'block';
@@ -1161,14 +1335,15 @@ function exitGame() {
 }
 
 function stopGameAndShowSummary() {
-    if (audioStreamTimeoutId) clearTimeout(audioStreamTimeoutId);
-    if (activeGame.sprintTimer) clearInterval(activeGame.sprintTimer);
+    clearGameTimers();
+    isStepLocked = false;
     if (typeof cleanupVoiceCapture === 'function') cleanupVoiceCapture();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     showGameSummary();
 }
 
 function renderGameStep() {
+    isStepLocked = false;
     const container = document.getElementById('activeGameContainer');
     if (!container) return;
 
@@ -1176,7 +1351,7 @@ function renderGameStep() {
     const current = activeGame.currentIndex;
 
     const fill = document.getElementById('gameProgressFill');
-    if (fill) fill.style.width = `${(current / total) * 100}%`;
+    if (fill) fill.style.width = `${Math.min(100, (current / total) * 100)}%`;
 
     if (current >= total && !['matching', 'matching_extra', 'sprint'].includes(activeGame.mode)) {
         showGameSummary();
@@ -1207,6 +1382,7 @@ function renderFlashcardsMode() {
     container.innerHTML = `
         <div class="trainer-card" onclick="isFlipped=!isFlipped; this.querySelector('#cardBack').style.display=isFlipped?'block':'none'; this.querySelector('#cardFront').style.display=isFlipped?'none':'block';">
             <div id="cardFront">
+                ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:0 auto 10px;">` : ''}
                 <div class="trainer-word">${item.en}</div>
                 <button class="btn-audio" onclick="event.stopPropagation(); speak('${item.en}')">🔊</button>
                 <div class="trainer-hint">нажмите, чтобы перевернуть 🔄</div>
@@ -1226,7 +1402,12 @@ function renderFlashcardsMode() {
 }
 
 function nextGameCard(status) {
+    if (isStepLocked) return;
+    isStepLocked = true;
     const item = activeGame.words[activeGame.currentIndex];
+    const labelMap = { know: 'Отмечено: Знаю', repeat: 'Отмечено: Повторить', error: 'Отмечено: Не знаю' };
+    recordUserAnswer(item.id, labelMap[status] || status);
+
     if (status === 'know') activeGame.correctWords.push(item);
     else if (status === 'repeat') activeGame.repeatWords.push(item);
     else activeGame.errors.push(item);
@@ -1235,7 +1416,7 @@ function nextGameCard(status) {
     renderGameStep();
 }
 
-// 2. Письменный перевод
+// 2. Письменный перевод (не принимает пустой ответ)
 function renderWrittenMode() {
     const container = document.getElementById('activeGameContainer');
     const item = activeGame.words[activeGame.currentIndex];
@@ -1246,12 +1427,13 @@ function renderWrittenMode() {
     container.innerHTML = `
         <div class="card" style="text-align: center; max-width: 450px; margin: 0 auto;">
             <div style="color: #64748b; font-size: 13px;">${isEnToRu ? 'Переведите на русский:' : 'Переведите на английский:'}</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:8px auto 0;">` : ''}
             <div style="font-size: 26px; font-weight: bold; color: #2c3e50; margin: 12px 0;">
                 ${promptText}
                 ${isEnToRu ? `<button class="btn-audio" onclick="speak('${item.en}')">🔊</button>` : ''}
             </div>
             <input type="text" id="writtenAnswerInput" placeholder="Введите перевод..." style="font-size: 16px; text-align: center; margin-bottom: 12px;" autocomplete="off" onkeyup="if(event.key==='Enter') checkWrittenAnswer()">
-            <button class="btn-main" onclick="checkWrittenAnswer()">Проверить</button>
+            <button type="button" class="btn-main" id="btnCheckWritten" onclick="checkWrittenAnswer()">Проверить</button>
             <div id="writtenFeedback" style="display:none; margin-top:12px; padding:8px; border-radius:6px; font-weight:bold;"></div>
         </div>
     `;
@@ -1259,15 +1441,32 @@ function renderWrittenMode() {
 }
 
 function checkWrittenAnswer() {
+    if (isStepLocked) return;
     const inp = document.getElementById('writtenAnswerInput');
     const fb = document.getElementById('writtenFeedback');
+    const btn = document.getElementById('btnCheckWritten');
     if (!inp || !fb) return;
 
-    const userVal = inp.value.trim().toLowerCase();
+    const userVal = inp.value.trim();
+    if (!userVal) {
+        fb.style.background = '#fef3c7'; fb.style.color = '#92400e';
+        fb.innerText = '⚠️ Введите ответ — пустое поле не принимается!';
+        fb.style.display = 'block';
+        inp.focus();
+        return;
+    }
+
+    isStepLocked = true;
+    inp.disabled = true;
+    if (btn) btn.disabled = true;
+
+    const lowerVal = userVal.toLowerCase();
     const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, userVal);
+
     const allowed = [item.en, item.mainRu, item.ru, ...(item.extraRu ? item.extraRu.split(',') : [])].map(s => (s||'').trim().toLowerCase());
 
-    if (allowed.includes(userVal)) {
+    if (allowed.includes(lowerVal)) {
         fb.style.background = '#d1fae5'; fb.style.color = '#065f46'; fb.innerText = '✨ Верно!';
         activeGame.correctWords.push(item);
     } else {
@@ -1276,7 +1475,7 @@ function checkWrittenAnswer() {
     }
     fb.style.display = 'block';
 
-    setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
+    gameAdvanceTimeoutId = setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
 }
 
 // 3 & 4. Сопоставление пар
@@ -1319,16 +1518,19 @@ function handleMatchingClick(btn) {
         const idLeft = parseInt(selectedLeftBtn.getAttribute('data-id'));
         const idRight = parseInt(selectedRightBtn.getAttribute('data-id'));
         const wordObj = activeGame.words.find(w => w.id === idLeft);
+        const rightWordObj = activeGame.words.find(w => w.id === idRight);
 
         if (idLeft === idRight) {
+            recordUserAnswer(idLeft, selectedRightBtn.textContent.trim());
             selectedLeftBtn.className = 'matching-btn correct';
             selectedRightBtn.className = 'matching-btn correct';
             if (wordObj && !activeGame.correctWords.includes(wordObj)) activeGame.correctWords.push(wordObj);
             selectedLeftBtn = null; selectedRightBtn = null;
             if (document.querySelectorAll('.matching-btn.correct').length === activeGame.words.length * 2) {
-                setTimeout(showGameSummary, 500);
+                gameAdvanceTimeoutId = setTimeout(showGameSummary, 500);
             }
         } else {
+            recordUserAnswer(idLeft, `Ошибочная пара: ${selectedRightBtn.textContent.trim()}`);
             selectedLeftBtn.classList.add('wrong'); selectedRightBtn.classList.add('wrong');
             if (wordObj && !activeGame.errors.includes(wordObj)) activeGame.errors.push(wordObj);
             setTimeout(() => {
@@ -1348,6 +1550,7 @@ function renderAudioStreamMode() {
     container.innerHTML = `
         <div class="card" style="text-align: center; max-width: 450px; margin: 0 auto; padding: 25px;">
             <div style="font-size: 13px; color: #64748b;">🎧 Аудио-погружение</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:10px auto 0;">` : ''}
             <div style="font-size: 30px; font-weight: bold; color: #2c3e50; margin: 15px 0;">${item.en}</div>
             <div style="font-size: 20px; color: #10b981; margin-bottom: 20px;">${item.mainRu || item.ru}</div>
             <div id="audioStreamStatus" style="font-size: 13px; color: #0284c7; font-weight: bold;">Слушаем произношение...</div>
@@ -1360,6 +1563,7 @@ function renderAudioStreamMode() {
         audioStreamTimeoutId = setTimeout(() => {
             speak(item.en);
             audioStreamTimeoutId = setTimeout(() => {
+                recordUserAnswer(item.id, 'Прослушано');
                 if (!activeGame.correctWords.some(w => w.id === item.id)) activeGame.correctWords.push(item);
                 activeGame.currentIndex++;
                 renderGameStep();
@@ -1368,7 +1572,7 @@ function renderAudioStreamMode() {
     }, 1800);
 }
 
-// 6. Аудио-диктант
+// 6. Аудио-диктант (не принимает пустой ответ)
 function renderAudioDictationMode() {
     const container = document.getElementById('activeGameContainer');
     const item = activeGame.words[activeGame.currentIndex];
@@ -1378,7 +1582,7 @@ function renderAudioDictationMode() {
             <div style="font-size: 13px; color: #64748b; margin-bottom: 10px;">🔊 Аудио-диктант</div>
             <button class="btn-main" style="width: 70px; height: 70px; border-radius: 50%; font-size: 24px; margin: 10px auto;" onclick="speak('${item.en}')">🔊</button>
             <input type="text" id="dictationInput" placeholder="Введите слово или перевод..." style="font-size: 16px; text-align: center; margin: 15px 0;" autocomplete="off" onkeyup="if(event.key==='Enter') checkDictationAnswer()">
-            <button class="btn-main" onclick="checkDictationAnswer()">Проверить</button>
+            <button type="button" class="btn-main" id="btnCheckDictation" onclick="checkDictationAnswer()">Проверить</button>
             <div id="dictationFeedback" style="display:none; margin-top:12px; padding:8px; border-radius:6px; font-weight:bold;"></div>
         </div>
     `;
@@ -1386,15 +1590,32 @@ function renderAudioDictationMode() {
 }
 
 function checkDictationAnswer() {
+    if (isStepLocked) return;
     const inp = document.getElementById('dictationInput');
     const fb = document.getElementById('dictationFeedback');
+    const btn = document.getElementById('btnCheckDictation');
     if (!inp || !fb) return;
 
-    const userVal = inp.value.trim().toLowerCase();
+    const userVal = inp.value.trim();
+    if (!userVal) {
+        fb.style.background = '#fef3c7'; fb.style.color = '#92400e';
+        fb.innerText = '⚠️ Введите ответ — пустое поле не принимается!';
+        fb.style.display = 'block';
+        inp.focus();
+        return;
+    }
+
+    isStepLocked = true;
+    inp.disabled = true;
+    if (btn) btn.disabled = true;
+
+    const lowerVal = userVal.toLowerCase();
     const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, userVal);
+
     const allowed = [item.en, item.mainRu, item.ru, ...(item.extraRu ? item.extraRu.split(',') : [])].map(s => (s||'').trim().toLowerCase());
 
-    if (allowed.includes(userVal)) {
+    if (allowed.includes(lowerVal)) {
         fb.style.background = '#d1fae5'; fb.style.color = '#065f46'; fb.innerText = '✨ Отлично!';
         activeGame.correctWords.push(item);
     } else {
@@ -1403,10 +1624,10 @@ function checkDictationAnswer() {
     }
     fb.style.display = 'block';
 
-    setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1400);
+    gameAdvanceTimeoutId = setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1400);
 }
 
-// 7. Произношение: запись собственного голоса + распознавание речи
+// 7. Произношение: автостоп после паузы речи + сверка с оригиналом и переводом
 let micAudioStream = null;
 let voiceMediaRecorder = null;
 let voiceAudioChunks = [];
@@ -1415,6 +1636,7 @@ let voiceRecognition = null;
 let voiceTranscript = '';
 let voiceTargetText = '';
 let voiceTargetTranslation = '';
+let voiceSilenceTimer = null;
 let voiceRecognitionSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
 function getVoiceTranslation(text, item) {
@@ -1422,6 +1644,22 @@ function getVoiceTranslation(text, item) {
     const candidates = [item, ...(Array.isArray(dictionary) ? dictionary : [])].filter(Boolean);
     const found = candidates.find(entry => String(entry.en || '').trim().toLocaleLowerCase('en-GB') === clean);
     return found ? (found.mainRu || found.ru || found.translation || '') : '';
+}
+
+function evaluatePronunciationMatch(heardText, targetEn, targetRu) {
+    const heard = (heardText || '').toLowerCase().replace(/[^a-zа-яё\s'-]/gi, '').trim();
+    const enClean = (targetEn || '').toLowerCase().replace(/[^a-z\s'-]/gi, '').trim();
+    const ruClean = (targetRu || '').toLowerCase().replace(/[^а-яё\s'-]/gi, '').trim();
+    if (!heard) {
+        return { status: 'none', label: 'Речь не распознана — попробуйте произнести ещё раз.' };
+    }
+    if (enClean && (heard === enClean || heard.includes(enClean) || enClean.includes(heard))) {
+        return { status: 'ok', label: `✅ Совпадает с оригиналом («${targetEn}»)` };
+    }
+    if (ruClean && (heard === ruClean || heard.includes(ruClean) || ruClean.includes(heard))) {
+        return { status: 'ru', label: `ℹ️ Услышан русский перевод («${targetRu}») вместо «${targetEn}»` };
+    }
+    return { status: 'diff', label: `⚠️ Расхождение: услышано «${heardText}», цель — «${targetEn}» (${targetRu || 'без перевода'})` };
 }
 
 function renderVoiceCheckMode() {
@@ -1435,6 +1673,7 @@ function renderVoiceCheckMode() {
     container.innerHTML = `
         <div class="card voice-practice-card" style="max-width:560px;margin:0 auto;padding:20px;">
             <div style="text-align:center;font-size:13px;color:#64748b;">🎙️ Произношение · British English</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:8px auto 0;">` : ''}
             <div id="voiceTargetDisplay" style="font-size:26px;font-weight:700;color:#1e293b;text-align:center;margin:12px 0;overflow-wrap:anywhere;"></div>
             <button type="button" class="btn-main" style="background:#0284c7;display:block;margin:0 auto 14px;" onclick="speak(voiceTargetText)">🔊 Прослушать образец</button>
 
@@ -1444,7 +1683,7 @@ function renderVoiceCheckMode() {
                     <input id="voicePhraseInput" type="text" placeholder="Введите слово или целую фразу" style="flex:1;min-width:180px;" value="">
                     <button type="button" class="btn" onclick="setVoicePracticePhrase()">Use phrase</button>
                 </div>
-                <div class="small" style="margin-top:4px;">Если оставить поле пустым, тренируем слово из словаря.</div>
+                <div class="small" style="margin-top:4px;">Запись остановится автоматически через ~1.6 сек тишины после речи или по кнопке.</div>
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -1454,9 +1693,10 @@ function renderVoiceCheckMode() {
             <div id="micStatus" role="status" aria-live="polite" style="font-size:13px;color:#0284c7;font-weight:600;margin-bottom:10px;">Нажмите «Начать запись» и произнесите слово или фразу.</div>
 
             <div style="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px;">
-                <strong>Что услышал компьютер</strong>
+                <strong>Что услышал компьютер и сверка</strong>
                 <div id="voiceTranscript" style="background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:10px;min-height:42px;margin:6px 0;overflow-wrap:anywhere;color:#1e293b;">Пока нет распознанного текста.</div>
-                <div id="voiceTranslationWrap" style="display:none;margin:8px 0;"><span class="small">Перевод</span><div id="voiceTranslation" style="font-weight:600;color:#059669;"></div></div>
+                <div id="voiceComparisonBox" style="display:none;padding:8px 10px;border-radius:7px;font-size:13px;font-weight:600;margin:6px 0;"></div>
+                <div id="voiceTranslationWrap" style="display:none;margin:8px 0;"><span class="small">Перевод цели</span><div id="voiceTranslation" style="font-weight:600;color:#059669;"></div></div>
                 <div id="voiceRecordingPlayback" style="display:none;margin-top:10px;">
                     <strong>Твоя запись</strong>
                     <audio id="voiceRecordedAudio" controls playsinline style="width:100%;margin-top:6px;"></audio>
@@ -1472,13 +1712,54 @@ function renderVoiceCheckMode() {
     `;
     document.getElementById('voiceTargetDisplay').textContent = voiceTargetText;
     document.getElementById('voiceSupportNote').textContent = voiceRecognitionSupported
-        ? 'Распознавание речи: English (United Kingdom).'
-        : 'В этом браузере нет встроенного распознавания речи. Запись и прослушивание твоего голоса всё равно доступны; для текста попробуй Chrome или Edge.';
+        ? 'Распознавание речи: English (United Kingdom) + автостоп после паузы.'
+        : 'В этом браузере нет встроенного распознавания речи. Запись и прослушивание твоего голоса всё равно доступны.';
     if (voiceTargetTranslation) {
         document.getElementById('voiceTranslationWrap').style.display = 'block';
         document.getElementById('voiceTranslation').textContent = voiceTargetTranslation;
     }
     setTimeout(() => speak(voiceTargetText), 300);
+}
+
+function updateVoiceComparisonUI() {
+    const box = document.getElementById('voiceComparisonBox');
+    if (!box) return;
+    const cmp = evaluatePronunciationMatch(voiceTranscript, voiceTargetText, voiceTargetTranslation);
+    box.style.display = 'block';
+    box.textContent = cmp.label;
+    if (cmp.status === 'ok') {
+        box.style.background = '#d1fae5'; box.style.color = '#065f46';
+    } else if (cmp.status === 'ru') {
+        box.style.background = '#e0f2fe'; box.style.color = '#0369a1';
+    } else {
+        box.style.background = '#fef3c7'; box.style.color = '#92400e';
+    }
+}
+
+function scheduleVoiceSilenceAutoStop() {
+    if (voiceSilenceTimer) clearTimeout(voiceSilenceTimer);
+    voiceSilenceTimer = setTimeout(() => {
+        if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+            stopRecordingNow('⏹ Запись автоматически завершена после паузы.');
+        }
+    }, 1600);
+}
+
+function stopRecordingNow(statusMsgText = '⏳ Обрабатываем запись…') {
+    if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
+    const btn = document.getElementById('btnRecToggle');
+    const status = document.getElementById('micStatus');
+    if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+        voiceMediaRecorder.stop();
+    }
+    stopVoiceRecognition();
+    if (micAudioStream) {
+        micAudioStream.getTracks().forEach(track => track.stop());
+        micAudioStream = null;
+    }
+    if (btn) { btn.textContent = '🎙️ Записать ещё раз'; btn.style.background = '#ef4444'; }
+    if (status) status.textContent = statusMsgText;
+    updateVoiceComparisonUI();
 }
 
 function setVoicePracticePhrase() {
@@ -1508,6 +1789,7 @@ function setVoicePracticePhrase() {
 }
 
 function stopVoiceRecognition() {
+    if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
     if (voiceRecognition) {
         try { voiceRecognition.onresult = null; voiceRecognition.onerror = null; voiceRecognition.onend = null; voiceRecognition.stop(); } catch (e) {}
         voiceRecognition = null;
@@ -1535,12 +1817,7 @@ async function toggleMicRecording() {
     const btn = document.getElementById('btnRecToggle');
     const status = document.getElementById('micStatus');
     if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
-        voiceMediaRecorder.stop();
-        stopVoiceRecognition();
-        if (micAudioStream) micAudioStream.getTracks().forEach(track => track.stop());
-        micAudioStream = null;
-        if (btn) { btn.textContent = '🎙️ Записать ещё раз'; btn.style.background = '#ef4444'; }
-        if (status) status.textContent = '⏳ Обрабатываем запись…';
+        stopRecordingNow();
         return;
     }
 
@@ -1553,6 +1830,8 @@ async function toggleMicRecording() {
     voiceTranscript = '';
     const transcriptBox = document.getElementById('voiceTranscript');
     if (transcriptBox) transcriptBox.textContent = 'Слушаем…';
+    const cmpBox = document.getElementById('voiceComparisonBox');
+    if (cmpBox) cmpBox.style.display = 'none';
     const playback = document.getElementById('voiceRecordingPlayback');
     if (playback) playback.style.display = 'none';
     try {
@@ -1571,11 +1850,12 @@ async function toggleMicRecording() {
                 const audio = document.getElementById('voiceRecordedAudio');
                 if (audio) { audio.src = voiceAudioUrl; document.getElementById('voiceRecordingPlayback').style.display = 'block'; }
             }
-            if (status) status.textContent = voiceTranscript ? '✅ Запись завершена. Ниже можно прослушать свой голос.' : '✅ Запись завершена. Компьютер не распознал речь — попробуй ещё раз чуть медленнее.';
+            if (status) status.textContent = voiceTranscript ? '✅ Запись завершена. Ниже сверка и твоя запись.' : '✅ Запись завершена. Компьютер не распознал речь — попробуй ещё раз чуть медленнее.';
+            updateVoiceComparisonUI();
         };
         voiceMediaRecorder.start();
         if (btn) { btn.textContent = '⏹ Остановить запись'; btn.style.background = '#b91c1c'; }
-        if (status) status.textContent = '🔴 Запись идёт. Произнеси слово или фразу, затем нажми «Остановить запись».';
+        if (status) status.textContent = '🔴 Запись идёт. Произнеси слово — после паузы запись остановится сама.';
 
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (Recognition) {
@@ -1586,26 +1866,33 @@ async function toggleMicRecording() {
             voiceRecognition.maxAlternatives = 1;
             voiceRecognition.onresult = event => {
                 let finalText = '', interimText = '';
+                let hasFinal = false;
                 for (let i = 0; i < event.results.length; i++) {
                     const part = event.results[i][0]?.transcript || '';
-                    if (event.results[i].isFinal) finalText += part + ' ';
-                    else interimText += part;
+                    if (event.results[i].isFinal) {
+                        finalText += part + ' ';
+                        hasFinal = true;
+                    } else {
+                        interimText += part;
+                    }
                 }
                 voiceTranscript = (finalText + interimText).trim();
                 const box = document.getElementById('voiceTranscript');
                 if (box) box.textContent = voiceTranscript || 'Слушаем…';
-                const translation = getVoiceTranslation(voiceTranscript, activeGame.words[activeGame.currentIndex]);
-                const wrap = document.getElementById('voiceTranslationWrap');
-                if (translation && wrap) { wrap.style.display = 'block'; document.getElementById('voiceTranslation').textContent = translation; }
+                if (voiceTranscript) {
+                    updateVoiceComparisonUI();
+                    if (hasFinal) scheduleVoiceSilenceAutoStop();
+                }
             };
             voiceRecognition.onerror = event => {
                 if (status && event.error !== 'no-speech') status.textContent = 'Распознавание: ' + event.error + '. Аудиозапись продолжается.';
             };
             voiceRecognition.onend = () => {
-                // Some browsers stop recognition automatically; the audio recorder remains active.
-                if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording' && status) status.textContent = '🎙️ Запись продолжается. Если текст не появился, останови и попробуй ещё раз.';
+                if (voiceMediaRecorder && voiceMediaRecorder.state === 'recording') {
+                    stopRecordingNow('⏹ Запись завершена.');
+                }
             };
-            try { voiceRecognition.start(); } catch (e) { /* MediaRecorder remains available. */ }
+            try { voiceRecognition.start(); } catch (e) {}
         }
     } catch (err) {
         cleanupVoiceCapture();
@@ -1615,6 +1902,8 @@ async function toggleMicRecording() {
 }
 
 function recordVoiceStep(passed) {
+    if (isStepLocked) return;
+    isStepLocked = true;
     const wasRecording = voiceMediaRecorder && voiceMediaRecorder.state === 'recording';
     if (wasRecording) {
         voiceMediaRecorder.onstop = null;
@@ -1624,6 +1913,7 @@ function recordVoiceStep(passed) {
     if (micAudioStream) { micAudioStream.getTracks().forEach(track => track.stop()); micAudioStream = null; }
     voiceMediaRecorder = null;
     const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, voiceTranscript || (passed ? 'Засчитано' : 'Попытка без распознавания'));
     if (passed) activeGame.correctWords.push(item);
     else activeGame.errors.push(item);
     if (voiceAudioUrl) { URL.revokeObjectURL(voiceAudioUrl); voiceAudioUrl = null; }
@@ -1643,6 +1933,7 @@ function renderTestChoiceMode() {
     container.innerHTML = `
         <div class="card" style="text-align: center; max-width: 450px; margin: 0 auto; padding: 20px;">
             <div style="font-size: 13px; color: #64748b; margin-bottom: 5px;">🧠 Тест: выберите верный перевод</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:8px auto 0;">` : ''}
             <div style="font-size: 26px; font-weight: bold; color: #2c3e50; margin: 15px 0;">
                 ${item.en} <button class="btn-audio" onclick="speak('${item.en}')">🔊</button>
             </div>
@@ -1655,7 +1946,12 @@ function renderTestChoiceMode() {
 }
 
 function checkTestChoiceAnswer(selected, correct) {
+    if (isStepLocked || !selected || !selected.trim()) return;
+    isStepLocked = true;
+    document.querySelectorAll('.test-option-btn').forEach(b => b.disabled = true);
+
     const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, selected);
     const fb = document.getElementById('testFeedback');
     if (!fb) return;
 
@@ -1668,7 +1964,7 @@ function checkTestChoiceAnswer(selected, correct) {
     }
     fb.style.display = 'block';
 
-    setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
+    gameAdvanceTimeoutId = setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
 }
 
 // 9. Тест: Заполнение пропусков
@@ -1691,6 +1987,7 @@ function renderTestFillMode() {
     container.innerHTML = `
         <div class="card" style="text-align: center; max-width: 480px; margin: 0 auto; padding: 20px;">
             <div style="font-size: 13px; color: #64748b; margin-bottom: 5px;">📝 Тест: вставьте пропущенное слово</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:8px auto 0;">` : ''}
             <div style="font-size: 17px; font-weight: bold; color: #1e293b; margin: 15px 0; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1;">
                 "${maskedSentence}"
             </div>
@@ -1704,7 +2001,12 @@ function renderTestFillMode() {
 }
 
 function checkTestFillAnswer(selected, correct) {
+    if (isStepLocked || !selected || !selected.trim()) return;
+    isStepLocked = true;
+    document.querySelectorAll('.test-option-btn').forEach(b => b.disabled = true);
+
     const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, selected);
     const fb = document.getElementById('testFillFeedback');
     if (!fb) return;
 
@@ -1717,13 +2019,13 @@ function checkTestFillAnswer(selected, correct) {
     }
     fb.style.display = 'block';
 
-    setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
+    gameAdvanceTimeoutId = setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
 }
 
 // 10. SRS Интервальное повторение
 function renderSrsMode() { renderWrittenMode(); }
 
-// 11. Конструктор слов
+// 11. Конструктор слов (не принимает пустой набор букв)
 let scrambledUserLetters = [];
 function renderScrambleMode() {
     const container = document.getElementById('activeGameContainer');
@@ -1734,17 +2036,18 @@ function renderScrambleMode() {
     container.innerHTML = `
         <div class="card" style="text-align: center; max-width: 450px; margin: 0 auto; padding: 20px;">
             <div style="font-size: 13px; color: #64748b;">🔤 Конструктор слов: соберите слово по буквам</div>
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb-large" style="margin:8px auto 0;">` : ''}
             <div style="font-size: 20px; font-weight: bold; color: #27ae60; margin: 10px 0;">${item.mainRu || item.ru}</div>
             
             <div id="scrambleAnswerBox" style="min-height: 40px; border-bottom: 2px solid #0284c7; font-size: 24px; font-weight: bold; letter-spacing: 4px; color: #1e293b; margin-bottom: 15px; display: flex; justify-content: center; gap: 4px;"></div>
             
             <div id="scrambleLettersBox" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 15px;">
-                ${letters.map((char, idx) => `<button type="button" class="btn-sm" style="font-size:16px; padding:6px 12px;" onclick="addScrambleLetter('${char}', this)">${char}</button>`).join('')}
+                ${letters.map((char) => `<button type="button" class="btn-sm" style="font-size:16px; padding:6px 12px;" onclick="addScrambleLetter('${char}', this)">${char}</button>`).join('')}
             </div>
 
             <div style="display: flex; gap: 8px;">
                 <button type="button" class="btn-main" style="background:#64748b;" onclick="resetScramble()">🔄 Сброс</button>
-                <button type="button" class="btn-main" onclick="checkScrambleAnswer('${item.en.replace(/'/g, "\\'")}')">Проверить</button>
+                <button type="button" class="btn-main" id="btnCheckScramble" onclick="checkScrambleAnswer('${item.en.replace(/'/g, "\\'")}')">Проверить</button>
             </div>
             <div id="scrambleFeedback" style="display:none; margin-top:12px; padding:8px; border-radius:6px; font-weight:bold;"></div>
         </div>
@@ -1752,23 +2055,40 @@ function renderScrambleMode() {
 }
 
 function addScrambleLetter(char, btn) {
+    if (isStepLocked) return;
     scrambledUserLetters.push(char);
     btn.disabled = true;
     document.getElementById('scrambleAnswerBox').innerText = scrambledUserLetters.join('').toUpperCase();
 }
 
 function resetScramble() {
+    if (isStepLocked) return;
     scrambledUserLetters = [];
     document.getElementById('scrambleAnswerBox').innerText = '';
     document.querySelectorAll('#scrambleLettersBox button').forEach(b => b.disabled = false);
 }
 
 function checkScrambleAnswer(correct) {
-    const item = activeGame.words[activeGame.currentIndex];
+    if (isStepLocked) return;
     const fb = document.getElementById('scrambleFeedback');
-    const userStr = scrambledUserLetters.join('').toLowerCase();
+    const userStr = scrambledUserLetters.join('').trim();
+    if (!userStr) {
+        if (fb) {
+            fb.style.background = '#fef3c7'; fb.style.color = '#92400e';
+            fb.innerText = '⚠️ Выберите буквы — пустой ответ не принимается!';
+            fb.style.display = 'block';
+        }
+        return;
+    }
 
-    if (userStr === correct.toLowerCase()) {
+    isStepLocked = true;
+    const btn = document.getElementById('btnCheckScramble');
+    if (btn) btn.disabled = true;
+
+    const item = activeGame.words[activeGame.currentIndex];
+    recordUserAnswer(item.id, userStr);
+
+    if (userStr.toLowerCase() === correct.toLowerCase()) {
         fb.style.background = '#d1fae5'; fb.style.color = '#065f46'; fb.innerText = '✨ Верно!';
         activeGame.correctWords.push(item);
     } else {
@@ -1776,7 +2096,7 @@ function checkScrambleAnswer(correct) {
         activeGame.errors.push(item);
     }
     fb.style.display = 'block';
-    setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
+    gameAdvanceTimeoutId = setTimeout(() => { activeGame.currentIndex++; renderGameStep(); }, 1200);
 }
 
 // 12. Словарный спринт
@@ -1809,15 +2129,18 @@ function renderSprintMode() {
             <div style="font-size: 20px; font-weight: 600; color: #0284c7; margin-bottom: 20px;">= ${shownTranslation}?</div>
 
             <div style="display: flex; gap: 10px;">
-                <button type="button" class="btn-main" style="background:#ef4444;" onclick="answerSprint(${!isCorrectPair})">❌ Неверно</button>
-                <button type="button" class="btn-main" style="background:#10b981;" onclick="answerSprint(${isCorrectPair})">✅ Верно</button>
+                <button type="button" class="btn-main" style="background:#ef4444;" onclick="answerSprint(${!isCorrectPair}, '${shownTranslation.replace(/'/g, "\\'")}')">❌ Неверно</button>
+                <button type="button" class="btn-main" style="background:#10b981;" onclick="answerSprint(${isCorrectPair}, '${shownTranslation.replace(/'/g, "\\'")}')">✅ Верно</button>
             </div>
         </div>
     `;
 }
 
-function answerSprint(isRight) {
+function answerSprint(isRight, shownTr) {
+    if (isStepLocked) return;
+    isStepLocked = true;
     const item = activeGame.words[activeGame.currentIndex % activeGame.words.length];
+    recordUserAnswer(item.id, `${isRight ? 'Верно' : 'Неверно'} («${shownTr}»)`);
     if (isRight) {
         activeGame.score += 10;
         activeGame.correctWords.push(item);
@@ -1829,9 +2152,10 @@ function answerSprint(isRight) {
 }
 
 // ==========================================
-// 9. ИТОГОВЫЙ ЭКРАН
+// 9. ИТОГОВЫЙ ЭКРАН (С «ВАШ ОТВЕТ»)
 // ==========================================
 function showGameSummary() {
+    clearGameTimers();
     const container = document.getElementById('activeGameContainer');
     if (!container) return;
 
@@ -1922,12 +2246,19 @@ function showGameSummary() {
 function generateSummaryWordRow(item, bg, border, icon, groupClass) {
     const tagsStr = item.tags ? item.tags.map(t => `#${t}`).join(' ') : '';
     const isChecked = gameSelectedWordIds.includes(item.id);
+    const userAns = activeGame.userAnswers && activeGame.userAnswers[item.id];
+    const userAnsHtml = userAns
+        ? `<div style="font-size:12px; color:#1e293b; margin-top:3px;"><strong>Ваш ответ:</strong> <span>${userAns}</span></div>`
+        : `<div style="font-size:12px; color:#64748b; margin-top:3px;"><strong>Ваш ответ:</strong> <span>—</span></div>`;
+
     return `
         <div style="display: flex; align-items: center; gap: 10px; background: ${bg}; border: 1px solid ${border}; padding: 8px 12px; border-radius: 6px;">
             <input type="checkbox" class="word-checkbox ${groupClass}" value="${item.id}" ${isChecked ? 'checked' : ''} onchange="toggleGameSelectWord(${item.id})">
+            ${item.image ? `<img src="${item.image}" alt="${item.en}" class="word-thumb">` : ''}
             <div style="flex: 1;">
                 <strong>${item.en}</strong> — ${item.mainRu || item.ru} 
                 <span style="font-size: 11px; color: #64748b; margin-left: 6px;">(${tagsStr})</span>
+                ${userAnsHtml}
             </div>
             <button type="button" class="btn-action" style="background:#0284c7;" onclick="openQuickTagModal(${item.id})">✏ теги</button>
             <span>${icon}</span>
