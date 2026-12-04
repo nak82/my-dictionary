@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Мой Английский Словарь</title>
     
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
     
     <!-- Библиотека для Excel -->
     <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
@@ -347,9 +347,17 @@
 
     <!-- Игровой экран -->
     <div id="gamePlayArea" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
             <button type="button" class="btn-cancel" style="display:inline-block; width:auto; padding:6px 14px; background:#64748b;" onclick="exitGame()">← К настройкам</button>
             <button type="button" class="btn-action" style="background:#ef4444; padding: 6px 12px; font-weight: bold;" onclick="stopGameAndShowSummary()">⏹ Завершить урок</button>
+        </div>
+
+        <!-- Живая статистика урока -->
+        <div id="lessonLiveStats" class="lesson-stats-bar">
+            <span>📚 Всего слов: <strong id="statTotalWords">0</strong></span>
+            <span>⏳ Осталось: <strong id="statRemainingWords" style="color:#0284c7;">0</strong></span>
+            <span>✅ Верно: <strong id="statCorrectWords" style="color:#10b981;">0</strong></span>
+            <span>❌ Неверно: <strong id="statWrongWords" style="color:#ef4444;">0</strong></span>
         </div>
         
         <div class="game-progress-bar">
@@ -402,6 +410,6 @@
     </div>
 </div>
 
-<script src="script.js?v=8"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>
