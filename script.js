@@ -731,11 +731,170 @@ function addAllExtraTranslations() {
 
 function setDuplicateAction(action) { if (action === 'replace') alert('Режим замены выбран.'); }
 
+async function translateEnToRu(text) {
+    try {
+        const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&q=${encodeURIComponent(text)}`);
+        if (!res.ok) return '';
+        const data = await res.json();
+        if (data && Array.isArray(data[0])) {
+            return data[0].map(part => part[0]).join('').trim();
+        }
+        return '';
+    } catch (_) {
+        return '';
+    }
+}
+
+async function fetchRealExamples(word, maxCount = 2) {
+    try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.trim())}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!Array.isArray(data)) return [];
+
+        const rawExamples = [];
+        const lowerWord = word.trim().toLowerCase();
+
+        data.forEach(entry => {
+            if (!Array.isArray(entry.meanings)) return;
+            entry.meanings.forEach(meaning => {
+                if (!Array.isArray(meaning.definitions)) return;
+                meaning.definitions.forEach(def => {
+                    if (def.example && def.example.toLowerCase().includes(lowerWord)) {
+                        const cleanEx = def.example.trim();
+                        if (!rawExamples.includes(cleanEx)) rawExamples.push(cleanEx);
+                    }
+                });
+            });
+        });
+
+        rawExamples.sort((a, b) => Math.abs(a.length - 65) - Math.abs(b.length - 65));
+        return rawExamples.slice(0, maxCount);
+    } catch (_) {
+        return [];
+    }
+}
+
+function buildFallbackExamplesByPos(word, mainRu, pos) {
+    if (pos === 'noun') {
+        return [
+            `Yesterday our family talked about the new ${word} we bought at the store. — Вчера наша семья говорила о новом слове «${mainRu}», которое мы купили в магазине.`,
+            `Everyone noticed the ${word} right away as soon as they entered the room. — Все сразу заметили «${mainRu}», как только вошли в комнату.`
+        ];
+    }
+    if (pos === 'verb') {
+        return [
+            `If we want to finish on time, we should ${word} carefully step by step. — Если мы хотим закончить вовремя, нам следует «${mainRu}» внимательно шаг за шагом.`,
+            `She tried to ${word} every day for a week to get a better result. — Она старалась «${mainRu}» каждый день в течение недели, чтобы получить лучший результат.`
+        ];
+    }
+    if (pos === 'adjective') {
+        return [
+            `The trip was so ${word} that everyone still remembers it with a smile. — Поездка была настолько «${mainRu}», что все до сих пор вспоминают её с улыбкой.`,
+            `He chose the most ${word} option available because it suited his plans best. — Он выбрал самый «${mainRu}» вариант из доступных, потому что он лучше всего подходил его планам.`
+        ];
+    }
+    return [
+        `In this situation, "${word}" describes something specific in our daily life. — В этой ситуации «${mainRu}» описывает нечто конкретное в повседневной жизни.`
+    ];
+}
+
+async function buildExamplesText(word, mainRu, pos = '') {
+    const realExamples = await fetchRealExamples(word, 2);
+    if (realExamples.length > 0) {
+        const lines = [];
+        for (let i = 0; i < realExamples.length; i++) {
+            const enSent = realExamples[i];
+            const ruSent = await translateEnToRu(enSent);
+            lines.push(`${i + 1}. ${enSent}${ruSent ? ` — ${ruSent}` : ''}`);
+        }
+        return lines.join('\n');
+    }
+    const fallbacks = buildFallbackExamplesByPos(word, mainRu || word, pos);
+    return fallbacks.map((text, i) => `${i + 1}. ${text}`).join('\n');
+}
+
 async function generateAIExamples() {
     const word = document.getElementById('englishWord').value.trim();
-    const mainRu = document.getElementById('mainTranslation').value || word;
-    if (!word) return;
-    document.getElementById('contextInput').value = `1. I need to ${word}. — Мне нужно ${mainRu}.\n2. It is a good ${word}. — Это хороший ${mainRu}.`;
+    const mainRu = document.getElementById('mainTranslation').value.trim() || word;
+    const contextInput = document.getElementById('contextInput');
+    if (!word || !contextInput) return;
+
+    const btn = document.querySelector('.btn-ai');
+    const oldBtnText = btn ? btn.innerText : '';
+    if (btn) { btn.disabled = true; btn.innerText = '⏳ Ищем примеры...'; }
+
+    try {
+        const pos = (lastFetchedData && lastFetchedData.pos) || '';
+        contextInput.value = await buildExamplesText(word, mainRu, pos);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = oldBtnText; }
+    }
+}
+
+async function fillAllWordDataAuto() {
+    const wordInput = document.getElementById('englishWord');
+    const word = wordInput ? wordInput.value.trim() : '';
+    if (!word) { alert('Введите слово (EN)!'); return; }
+
+    const btn = document.getElementById('btnFillAllAuto');
+    const oldText = btn ? btn.innerText : '';
+    if (btn) { btn.disabled = true; btn.innerText = '⏳ Заполняем...'; }
+
+    try {
+        const details = await fetchWordDetails(word);
+        let mainRu = document.getElementById('mainTranslation').value.trim();
+
+        if (details) {
+            lastFetchedData = details;
+            currentVariants = details.allVariants || [];
+            const sugBox = document.getElementById('suggestionsBox');
+            if (sugBox) {
+                sugBox.innerHTML = '';
+                currentVariants.forEach((v, i) => {
+                    const chip = document.createElement('div');
+                    chip.className = i === 0 ? 'sug-chip' : 'sug-chip sug-chip-extra';
+                    chip.innerText = v;
+                    chip.onclick = () => addTranslationOption(v, i === 0);
+                    sugBox.appendChild(chip);
+                });
+            }
+            if (details.mainRu) {
+                mainRu = details.mainRu;
+                document.getElementById('mainTranslation').value = details.mainRu;
+            }
+            if (details.extraRu) {
+                document.getElementById('extraTranslations').value = details.extraRu;
+            }
+            if (details.pos) {
+                categories.forEach(cat => {
+                    if (cat.name.toLowerCase().includes('часть речи')) {
+                        cat.tags.forEach(t => {
+                            if (details.pos === t && !selectedFormTags.includes(t)) selectedFormTags.push(t);
+                        });
+                    }
+                });
+                renderCategoriesUI();
+                renderFormSelectedTags();
+            }
+        }
+
+        const pos = (details && details.pos) || (lastFetchedData && lastFetchedData.pos) || '';
+        document.getElementById('contextInput').value = await buildExamplesText(word, mainRu || word, pos);
+
+        const imgDataInput = document.getElementById('wordImageData');
+        if (!imgDataInput || !imgDataInput.value) {
+            const imgUrl = await findImageUrlByWord(word, 0);
+            if (imgUrl) {
+                try {
+                    const dataUrl = await processImageSourceToDataUrl(imgUrl, 240, true);
+                    setWordImagePreview(dataUrl);
+                } catch (_) {}
+            }
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = oldText; }
+    }
 }
 
 function saveWord() {
@@ -771,6 +930,10 @@ function editWord(id) {
     document.getElementById('extraTranslations').value = item.extraRu || '';
     document.getElementById('contextInput').value = item.context || '';
     setWordImagePreview(item.image || '');
+    const sugBox = document.getElementById('suggestionsBox');
+    if (sugBox) sugBox.innerHTML = '';
+    lastFetchedData = null;
+    currentVariants = [];
     selectedFormTags = item.tags ? [...item.tags] : [];
     renderCategoriesUI(); renderFormSelectedTags();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -786,6 +949,14 @@ function resetForm() {
     document.getElementById('mainTranslation').value = '';
     document.getElementById('extraTranslations').value = '';
     document.getElementById('contextInput').value = '';
+    const sugBox = document.getElementById('suggestionsBox');
+    if (sugBox) sugBox.innerHTML = '';
+    const dupBox = document.getElementById('duplicateWarning');
+    if (dupBox) dupBox.style.display = 'none';
+    const dupDetails = document.getElementById('duplicateDetails');
+    if (dupDetails) dupDetails.innerText = '';
+    lastFetchedData = null;
+    currentVariants = [];
     clearWordImage();
     selectedFormTags = [];
     renderCategoriesUI(); renderFormSelectedTags();
@@ -1055,7 +1226,8 @@ async function processBulkWordsAdd() {
     const entries = raw.split(/[\n,]+/).map(w => w.trim()).filter(w => w);
     if (entries.length === 0) return;
 
-    const autoFetchImg = !!(document.getElementById('bulkAutoFetchImage') && document.getElementById('bulkAutoFetchImage').checked);
+    const autoFetchImgEl = document.getElementById('bulkAutoFetchImage');
+    const autoFetchImg = autoFetchImgEl ? !!autoFetchImgEl.checked : true;
     const attachedFiles = Array.from((document.getElementById('bulkImagesInput') && document.getElementById('bulkImagesInput').files) || []);
     const fileMap = {};
     for (const f of attachedFiles) {
@@ -1074,10 +1246,12 @@ async function processBulkWordsAdd() {
         const en = parts[0].toLowerCase();
         const imgHint = parts[1] || '';
 
+        const generateExamples = !!(document.getElementById('bulkGenerateExamples') && document.getElementById('bulkGenerateExamples').checked);
         const details = await fetchWordDetails(en);
         const mainRu = details ? details.mainRu : '';
         const extraRu = details ? details.extraRu : '';
-        const context = `1. I need to ${en}. — Мне нужно ${mainRu || en}.`;
+        const pos = (details && details.pos) || '';
+        const context = generateExamples ? await buildExamplesText(en, mainRu || en, pos) : '';
 
         let imageData = '';
         try {
